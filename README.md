@@ -20,12 +20,12 @@ no server, and no Play Store fee. The APK is shared directly.
 | Item | State |
 | --- | --- |
 | Phase 0 — environment | Complete: Gradle project, Compose skeleton, dependency catalog, launch screen |
-| Phase 1 — skeleton + login | Not started |
-| Android SDK | Not installed on the development machine yet — see [Getting started](#getting-started) |
-| Firebase project / `google-services.json` | Not created yet — user-owned manual step |
-| Build verification | Pending an Android SDK install; no feature code exists yet |
+| Phase 1 — skeleton + login | Code written and builds; not yet tested on a phone |
+| Android SDK | Installed; path set in the git-ignored `local.properties` |
+| Firebase project / `google-services.json` | Per machine, user-owned (not committed) |
+| Build verification | `assembleDebug` passes |
 
-The app currently launches to a static welcome screen. Nothing is connected to Firebase.
+The app has Google sign-in, a saved profile, and sign-out. Rooms are an empty placeholder.
 
 ---
 
@@ -146,7 +146,7 @@ Maps_Merger/
 ├─ build.gradle.kts            Root build file
 ├─ settings.gradle.kts         Module and repository configuration
 ├─ gradle/libs.versions.toml   Version catalog (AGP, Kotlin, Compose, Firebase, MapLibre)
-├─ gradlew / gradlew.bat       Gradle 8.14.8 wrapper
+├─ gradlew / gradlew.bat       Gradle 9.6.0 wrapper
 └─ app/
    ├─ build.gradle.kts         Android module config (namespace, SDK levels, dependencies)
    ├─ proguard-rules.pro
@@ -154,11 +154,14 @@ Maps_Merger/
       ├─ AndroidManifest.xml
       ├─ java/com/vjashwin/tripsync/
       │  ├─ MainActivity.kt
-      │  └─ ui/theme/          Color.kt, Theme.kt, Type.kt
+      │  ├─ TripSyncApp.kt     Application class, Firebase wiring
+      │  ├─ data/auth/         sign-in and profile repositories
+      │  ├─ data/model/        plain data classes and member colours
+      │  └─ ui/                navigation, session ViewModel, screens/, theme/
       └─ res/                  strings, theme, adaptive launcher icon
 ```
 
-Feature packages (`data/`, `service/`, `map/`, `ui/screens/`) are added in the phase that first
+Further packages (`service/`, `map/`, `search/`) are added in the phase that first
 needs them. Keep files small and named after what they export.
 
 ---
@@ -175,8 +178,7 @@ needs them. Keep files small and named after what they export.
 | Firebase | Spark plan (free), Realtime Database enabled |
 | Phone | Android 8.0 (API 26) or newer, USB debugging enabled |
 
-This machine currently has JDK 17 but **no Android SDK**. Install Android Studio first, then open
-the project folder and let it download the SDK and build tools.
+The build uses Android Gradle plugin 9.5.3 with Gradle 9.6.0.
 
 ### 1. Install and open
 
@@ -213,12 +215,51 @@ Do **not** upgrade to Blaze and do **not** create a Maps API key.
 5. Create a **Realtime Database** in a nearby region (e.g. Singapore), start in **locked mode**.
 6. Download `google-services.json` and place it at `app/google-services.json`
    (git-ignored; never commit it).
-7. Paste the security rules from [`PLAN.md`](./PLAN.md) section 3 (and later the Phase 2
-   `joinCodes` rules) into the Realtime Database rules editor.
+7. Paste the rules below into the Realtime Database rules editor and publish them.
+
+Download `google-services.json` **after** steps 3–5. An earlier copy lacks the sign-in client ID
+or the database URL, and the app will say which one is missing.
 
 The `com.google.gms.google-services` plugin is applied automatically **only when**
-`app/google-services.json` exists. Until then, the skeleton still builds — it simply has no
-Firebase configuration.
+`app/google-services.json` exists. Without it the app builds, but the login screen only reports
+that Firebase is not set up.
+
+#### Database rules (Phase 1)
+
+Only profiles are open; everything else is denied until Phase 2 adds room rules.
+
+```json
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['name', 'color'])",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100"
+        },
+        "color": {
+          ".validate": "newData.isString() && newData.val().matches(/^#(D32F2F|1976D2|388E3C|F57C00|7B1FA2|C2185B|5D4037|455A64)$/)"
+        },
+        "photoUrl": { ".validate": "newData.isString()" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
+```
+
+Rules Playground checks (data for writes: `{"name":"Test","color":"#1976D2"}`):
+
+| Operation | Path | Signed in as | Expected |
+| --- | --- | --- | --- |
+| set | `/users/alice` | `alice` | Allowed |
+| get | `/users/alice` | `bob` | Allowed |
+| set | `/users/alice` | `bob` | Denied |
+| set | `/users/alice/name` | `bob` | Denied |
+| get | `/users/alice` | signed out | Denied |
+| get | `/rooms/ABC234` | `alice` | Denied |
 
 ### 3. Run
 
@@ -226,8 +267,8 @@ Firebase configuration.
 .\gradlew.bat installDebug
 ```
 
-Or press **Run** in Android Studio with a phone or emulator selected. The app shows the TripSync
-welcome screen until Phase 1 adds authentication.
+Or press **Run** in Android Studio with a phone or emulator selected. The app opens on the Google
+sign-in screen.
 
 ### 4. Release APK (Phase 7)
 

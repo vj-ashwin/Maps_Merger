@@ -1,4 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">TripSync</string>
+
+    <string name="login_tagline">One map for the whole group.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_in_cancelled">Sign-in was cancelled. If you did not cancel it, check that this build\'s SHA-1 is added in Firebase.</string>
+    <string name="sign_in_no_account">No Google account is available. Add one in the phone\'s settings and try again.</string>
+    <string name="sign_in_failed">Sign-in failed. Check your internet connection and try again.</string>
+
+    <string name="setup_no_config_file">Firebase is not set up. Add app/google-services.json and rebuild the app.</string>
+    <string name="setup_no_web_client_id">Google sign-in is not set up. Enable it in Firebase, download google-services.json again, and rebuild.</string>
+    <string name="setup_no_database_url">Realtime Database is not set up. Create it in Firebase, download google-services.json again, and rebuild.</string>
+
+    <string name="profile_loading">Setting up your profile…</string>
+    <string name="profile_error">Could not save your profile. Check your connection and try again.</string>
+    <string name="profile_colour_hint">This is your colour on the group map.</string>
+    <string name="open_room">Trip room</string>
+    <string name="sign_out">Sign out</string>
+    <string name="retry">Try again</string>
+
+    <string name="room_empty_title">No room yet</string>
+    <string name="room_empty_body">Creating and joining rooms is coming next.</string>
+    <string name="back">Back</string>
 </resources>

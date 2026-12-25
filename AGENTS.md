@@ -28,19 +28,23 @@ Before writing code, read:
 | Architecture | MVVM, `ViewModel` + `StateFlow`, repositories |
 | minSdk / targetSdk / compileSdk | 26 / 36 / 36 |
 | Language level | JVM 17 |
-| Build | Gradle 8.14.8 wrapper, AGP 8.13.2, Kotlin 2.5.0 |
+| Build | Gradle 9.6.0 wrapper, AGP 9.5.3, Kotlin 2.5.0 |
 | Backend | Firebase Spark plan: Auth (Google) + Realtime Database only |
 
 ## 3. Current state
 
-- Phase 0 environment is scaffolded: Gradle project, version catalog, Compose theme, static
-  welcome screen, adaptive launcher icon, manifest with `INTERNET` only.
-- No product feature is implemented. No Firebase configuration exists in the repo.
+- Phase 0 is done. Phase 1 code is written (Google sign-in, profile, sign-out, Login/Home/Room
+  screens) and `assembleDebug` has passed. It is **not yet verified on a real phone**.
 - `app/google-services.json` is supplied by the user, is git-ignored, and is **not** committed.
-  The `com.google.gms.google-services` plugin is applied conditionally when that file exists.
-- The development machine has JDK 17 but **no Android SDK yet**. Until the user installs Android
-  Studio, `assembleDebug` cannot run. Never claim a build passed without running it.
-- Next gate: **Phase 1 only** — Compose skeleton, navigation, Google sign-in, profile, sign-out.
+  The `com.google.gms.google-services` plugin is applied only when that file exists.
+- The Android SDK path is set in the git-ignored `local.properties`.
+- AGP was upgraded with `android.builtInKotlin=false` and `android.newDsl=false` in
+  `gradle.properties`. These are compatibility settings; do not remove them without migrating.
+- Library versions are held to ones that support `compileSdk 36`. Newer AndroidX releases need
+  SDK 37, so do not bump them without asking.
+- Phase 1 database rules are in `README.md`. Room rules come in Phase 2.
+- `apikeys.md` is the user's private file: never open or commit it.
+- Next gate: **Phase 1 phone test**, then the user's approval. Do not start Phase 2 before it.
 
 ## 4. Non-negotiable constraints
 

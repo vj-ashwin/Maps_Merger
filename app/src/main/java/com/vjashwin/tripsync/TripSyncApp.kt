@@ -1,0 +1,52 @@
+package com.vjashwin.tripsync
+
+import android.annotation.SuppressLint
+import android.app.Application
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.database.DatabaseException
+import com.google.firebase.database.FirebaseDatabase
+import com.vjashwin.tripsync.data.auth.AuthRepository
+import com.vjashwin.tripsync.data.auth.ProfileRepository
+
+/** What is still missing from the Firebase setup. */
+enum class SetupProblem { NO_CONFIG_FILE, NO_WEB_CLIENT_ID, NO_DATABASE_URL }
+
+sealed interface Backend {
+    class Ready(val auth: AuthRepository, val profiles: ProfileRepository) : Backend
+    class NotConfigured(val problem: SetupProblem) : Backend
+}
+
+class TripSyncApp : Application() {
+    lateinit var backend: Backend
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        backend = createBackend()
+    }
+
+    // default_web_client_id is generated from google-services.json. A direct R.string
+    // reference would stop the project compiling on a machine without that file.
+    @SuppressLint("DiscouragedApi")
+    private fun createBackend(): Backend {
+        if (FirebaseApp.getApps(this).isEmpty()) {
+            return Backend.NotConfigured(SetupProblem.NO_CONFIG_FILE)
+        }
+
+        val clientIdRes = resources.getIdentifier("default_web_client_id", "string", packageName)
+        if (clientIdRes == 0) return Backend.NotConfigured(SetupProblem.NO_WEB_CLIENT_ID)
+
+        val database = try {
+            // Persistence must be enabled before the database is used for anything else.
+            FirebaseDatabase.getInstance().apply { setPersistenceEnabled(true) }
+        } catch (e: DatabaseException) {
+            return Backend.NotConfigured(SetupProblem.NO_DATABASE_URL)
+        }
+
+        return Backend.Ready(
+            auth = AuthRepository(FirebaseAuth.getInstance(), getString(clientIdRes)),
+            profiles = ProfileRepository(database),
+        )
+    }
+}
