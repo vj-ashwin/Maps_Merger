@@ -68,6 +68,11 @@ android {
         buildConfig = true
     }
 
+    // Lets tested code write to the Android log.
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"

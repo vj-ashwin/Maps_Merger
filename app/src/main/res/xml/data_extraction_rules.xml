@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Trips, sharing and positions belong to this phone, and saved maps exceed the backup limit. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="sharing.xml" />
+        <exclude domain="sharedpref" path="rooms.xml" />
+        <exclude domain="sharedpref" path="profile.xml" />
+        <exclude domain="database" path="." />
+        <exclude domain="file" path="mbgl-offline.db" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="sharing.xml" />
+        <exclude domain="sharedpref" path="rooms.xml" />
+        <exclude domain="sharedpref" path="profile.xml" />
+        <exclude domain="database" path="." />
+        <exclude domain="file" path="mbgl-offline.db" />
+    </device-transfer>
+</data-extraction-rules>

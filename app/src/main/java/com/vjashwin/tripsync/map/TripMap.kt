@@ -1,49 +1,39 @@
 package com.vjashwin.tripsync.map
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.res.painterResource
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.graphics.toColorInt
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.vjashwin.tripsync.R
+import com.vjashwin.tripsync.data.model.GeoPoint
+import kotlinx.coroutines.delay
 import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
@@ -59,118 +49,131 @@ private const val FALLBACK_STYLE =
 private const val SATELLITE_STYLE =
     """{"version":8,"sources":{"eox":{"type":"raster","tiles":["https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg"],"tileSize":256,"maxzoom":14}},"layers":[{"id":"eox","type":"raster","source":"eox"}]}"""
 
-/** Lets the screen ask what the map is showing. */
-class TripMapState {
-    internal var map: MapLibreMap? = null
-
-    fun visibleArea(): MapArea? {
-        val bounds = map?.projection?.visibleRegion?.latLngBounds ?: return null
-        return MapArea(
-            north = bounds.latitudeNorth,
-            east = bounds.longitudeEast,
-            south = bounds.latitudeSouth,
-            west = bounds.longitudeWest,
-        )
-    }
-}
-
-data class MapPin(
-    val id: String,
-    val lat: Double,
-    val lng: Double,
-    val name: String,
-    /** #RRGGBB. */
-    val color: String,
-    val detail: String,
-    val stale: Boolean,
-    /** The destination, drawn as a flag standing on the spot. */
-    val flag: Boolean = false,
-)
+/** The trip and its destination often arrive just before the friends' positions. */
+private const val FIRST_FIT_DELAY_MS = 400L
 
 /**
- * The only place that knows the map provider. Pins are drawn by Compose over the map, so they
- * still show when the style or tiles cannot be loaded.
+ * The only place that knows the map providers. On the first open the camera fits all pins; after
+ * that it stays where the user left it, also when [type] changes. Without pins it starts at [me].
  *
- * The camera fits all pins when the first ones arrive and whenever [fitRequest] changes.
+ * The caller must keep [MapAttribution] visible.
  */
 @Composable
 fun TripMap(
     pins: List<MapPin>,
-    fitRequest: Int,
-    satellite: Boolean,
-    google: Boolean,
+    me: GeoPoint?,
+    selectedId: String?,
+    type: MapType,
     state: TripMapState,
-    onLongPress: (lat: Double, lng: Double) -> Unit,
+    onPinClick: (String) -> Unit,
+    onTap: () -> Unit,
+    onLongPress: (GeoPoint) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (google) {
-        GoogleTripMap(pins, fitRequest, satellite, onLongPress, modifier)
-    } else {
-        FreeTripMap(pins, fitRequest, satellite, state, onLongPress, modifier)
+    val density = LocalDensity.current
+    LaunchedEffect(state.camera, state.widthDp > 0, pins.size, me != null) {
+        val points = pins.map { it.point }.ifEmpty { listOfNotNull(me) }
+        if (state.fitted || points.isEmpty()) return@LaunchedEffect
+        delay(FIRST_FIT_DELAY_MS)
+        state.show(points)
+    }
+    LaunchedEffect(state.camera, state.edges) { state.camera?.setEdges(state.edges) }
+
+    Box(
+        modifier
+            .clipToBounds()
+            .onSizeChanged {
+                with(density) {
+                    state.widthDp = it.width.toDp().value
+                    state.heightDp = it.height.toDp().value
+                }
+            },
+    ) {
+        if (type.google) {
+            GoogleMapView(type.satellite, state, onTap, onLongPress)
+        } else {
+            FreeMapView(type.satellite, state, onTap, onLongPress)
+        }
+        PinOverlay(pins, selectedId, state, onPinClick)
     }
 }
 
+/** Required by the data and tile providers; do not remove. Google draws its own logo. */
 @Composable
-private fun FreeTripMap(
-    pins: List<MapPin>,
-    fitRequest: Int,
+fun MapAttribution(type: MapType, modifier: Modifier = Modifier) {
+    if (type.google) return
+    Text(
+        text = stringResource(
+            if (type.satellite) R.string.satellite_attribution else R.string.map_attribution,
+        ),
+        style = MaterialTheme.typography.labelSmall,
+        color = Color.Black,
+        modifier = modifier
+            .background(Color.White.copy(alpha = 0.8f))
+            .padding(horizontal = 4.dp),
+    )
+}
+
+@Composable
+private fun FreeMapView(
     satellite: Boolean,
     state: TripMapState,
-    onLongPress: (lat: Double, lng: Double) -> Unit,
-    modifier: Modifier,
+    onTap: () -> Unit,
+    onLongPress: (GeoPoint) -> Unit,
 ) {
+    val tap by rememberUpdatedState(onTap)
     val longPress by rememberUpdatedState(onLongPress)
     val context = LocalContext.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
-    var cameraMoves by remember { mutableIntStateOf(0) }
-    var styleFailed by remember { mutableStateOf(false) }
-    var fitted by remember { mutableStateOf(false) }
-    var attempt by remember { mutableIntStateOf(0) }
 
     val mapView = remember {
         MapLibre.getInstance(context)
-        // TextureView composes correctly with the Compose content drawn over it.
-        MapView(context, MapLibreMapOptions.createFromAttributes(context).textureMode(true))
-            .apply { onCreate(null) }
+        // TextureView composes correctly with the Compose content drawn over it. The logo and
+        // info button would be under the controls; MapAttribution has the required text.
+        val options = MapLibreMapOptions.createFromAttributes(context)
+            .textureMode(true)
+            .logoEnabled(false)
+            .attributionEnabled(false)
+        MapView(context, options).apply { onCreate(null) }
     }
 
-    DisposableEffect(mapView, lifecycle) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_START -> mapView.onStart()
-                Lifecycle.Event.ON_RESUME -> mapView.onResume()
-                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
-                Lifecycle.Event.ON_STOP -> mapView.onStop()
-                else -> Unit
-            }
-        }
-        lifecycle.addObserver(observer)
+    MapLifecycle(
+        key = mapView,
+        onStart = mapView::onStart,
+        onResume = mapView::onResume,
+        onPause = mapView::onPause,
+        onStop = mapView::onStop,
+        onDestroy = {
+            state.detach()
+            mapView.onDestroy()
+        },
+    )
+    DisposableEffect(mapView) {
+        var active = true
         mapView.addOnDidFailLoadingMapListener {
-            styleFailed = true
+            state.tilesFailed = true
             map?.setStyle(Style.Builder().fromJson(FALLBACK_STYLE))
         }
         mapView.getMapAsync { ready ->
-            ready.addOnCameraMoveListener { cameraMoves++ }
-            ready.addOnCameraIdleListener { cameraMoves++ }
+            if (!active) return@getMapAsync
+            state.attach(FreeCamera(ready, context.resources.displayMetrics.density))
+            ready.addOnCameraMoveListener(state::onCameraMoved)
+            ready.addOnCameraIdleListener(state::onCameraMoved)
+            ready.addOnMapClickListener {
+                tap()
+                false
+            }
             ready.addOnMapLongClickListener {
-                longPress(it.latitude, it.longitude)
+                longPress(GeoPoint(it.latitude, it.longitude))
                 true
             }
             map = ready
-            state.map = ready
         }
-        onDispose {
-            state.map = null
-            lifecycle.removeObserver(observer)
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) mapView.onPause()
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) mapView.onStop()
-            mapView.onDestroy()
-        }
+        onDispose { active = false }
     }
 
-    LaunchedEffect(map, attempt, satellite) {
-        styleFailed = false
+    LaunchedEffect(map, state.tileAttempt, satellite) {
+        state.tilesFailed = false
         val style = if (satellite) {
             Style.Builder().fromJson(SATELLITE_STYLE)
         } else {
@@ -179,121 +182,79 @@ private fun FreeTripMap(
         map?.setStyle(style)
     }
 
-    LaunchedEffect(map, fitRequest) {
-        fitted = false
-    }
-    LaunchedEffect(map, fitRequest, pins.isNotEmpty()) {
-        val ready = map ?: return@LaunchedEffect
-        if (fitted || pins.isEmpty()) return@LaunchedEffect
-        // Waits for the view to have a size before moving the camera.
-        mapView.post {
-            fit(ready, pins, (64 * context.resources.displayMetrics.density).toInt())
-            cameraMoves++
-        }
-        fitted = true
+    AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+}
+
+private class FreeCamera(private val map: MapLibreMap, private val density: Float) : MapCamera {
+
+    override fun spot(): CameraSpot {
+        val position = map.cameraPosition
+        val target = position.target ?: LatLng()
+        return CameraSpot(target.latitude, target.longitude, position.zoom)
     }
 
-    Box(modifier.clipToBounds()) {
-        AndroidView(factory = { mapView })
+    override fun zoom(): Double = map.cameraPosition.zoom
 
-        map?.let { ready ->
-            pins.forEach { pin ->
-                Pin(
-                    pin,
-                    Modifier.layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-                        layout(0, 0) {
-                            // Reading this state moves the pin when the camera moves.
-                            cameraMoves
-                            val point = ready.projection.toScreenLocation(LatLng(pin.lat, pin.lng))
-                            placeable.place(
-                                point.x.toInt() - placeable.width / 2,
-                                point.y.toInt() - pinAnchor(pin).roundToPx(),
-                            )
-                        }
-                    },
-                )
-            }
-        }
-
-        if (styleFailed) {
-            TextButton(
-                onClick = {
-                    styleFailed = false
-                    attempt++
-                },
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .background(MaterialTheme.colorScheme.surface),
-            ) {
-                Text(stringResource(R.string.map_unavailable))
-            }
-        }
-
-        // Required by the data and tile providers; do not remove.
-        Text(
-            text = stringResource(
-                if (satellite) R.string.satellite_attribution else R.string.map_attribution,
-            ),
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.Black,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .background(Color.White.copy(alpha = 0.8f))
-                .padding(horizontal = 4.dp),
+    override fun move(spot: CameraSpot, animate: Boolean) {
+        val update = CameraUpdateFactory.newCameraPosition(
+            CameraPosition.Builder()
+                .target(LatLng(spot.lat, spot.lng))
+                .zoom(spot.zoom)
+                .bearing(0.0)
+                .tilt(0.0)
+                .build(),
         )
+        if (animate) map.animateCamera(update) else map.moveCamera(update)
+    }
+
+    override fun toScreen(point: GeoPoint): Offset {
+        val screen = map.projection.toScreenLocation(LatLng(point.lat, point.lng))
+        return Offset(screen.x, screen.y)
+    }
+
+    override fun visibleArea(): MapArea {
+        val bounds = map.projection.visibleRegion.latLngBounds
+        return MapArea(
+            north = bounds.latitudeNorth,
+            east = bounds.longitudeEast,
+            south = bounds.latitudeSouth,
+            west = bounds.longitudeWest,
+        )
+    }
+
+    override fun setEdges(edges: MapEdges) {
+        fun px(dp: Float) = (dp * density).toInt()
+        map.uiSettings.setCompassMargins(0, px(edges.top + 8), px(edges.right + 12), 0)
     }
 }
 
-private fun fit(map: MapLibreMap, pins: List<MapPin>, padding: Int) {
-    val points = pins.map { LatLng(it.lat, it.lng) }.distinct()
-    val update = if (points.size == 1) {
-        CameraUpdateFactory.newLatLngZoom(points.first(), 15.0)
-    } else {
-        CameraUpdateFactory.newLatLngBounds(
-            LatLngBounds.Builder().includes(points).build(),
-            padding,
-        )
-    }
-    map.animateCamera(update)
-}
-
-/** Distance from the top of a pin to the spot it marks. */
-internal fun pinAnchor(pin: MapPin) = if (pin.flag) 29.dp else 10.dp
-
+/** Passes the screen's lifecycle on to a map view, and ends it when the map is removed. */
 @Composable
-internal fun Pin(pin: MapPin, modifier: Modifier) {
-    Column(
-        modifier = modifier.alpha(if (pin.stale) 0.55f else 1f),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        if (pin.flag) {
-            // Shifted right so that the pole, not the middle of the icon, is on the spot.
-            Image(
-                painter = painterResource(R.drawable.ic_flag),
-                contentDescription = null,
-                modifier = Modifier
-                    .offset(x = 9.dp)
-                    .size(32.dp),
-            )
-        } else {
-            Box(
-                Modifier
-                    .size(20.dp)
-                    .background(Color(pin.color.toColorInt()), CircleShape)
-                    .border(2.dp, Color.White, CircleShape),
-            )
+internal fun MapLifecycle(
+    key: Any,
+    onStart: () -> Unit,
+    onResume: () -> Unit,
+    onPause: () -> Unit,
+    onStop: () -> Unit,
+    onDestroy: () -> Unit,
+) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(key, lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> onStart()
+                Lifecycle.Event.ON_RESUME -> onResume()
+                Lifecycle.Event.ON_PAUSE -> onPause()
+                Lifecycle.Event.ON_STOP -> onStop()
+                else -> Unit
+            }
         }
-        Text(
-            text = if (pin.detail.isEmpty()) pin.name else "${pin.name}\n${pin.detail}",
-            maxLines = 2,
-            style = MaterialTheme.typography.labelSmall,
-            textAlign = TextAlign.Center,
-            color = Color.Black,
-            modifier = Modifier
-                .widthIn(max = 160.dp)
-                .background(Color.White.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
-                .padding(horizontal = 4.dp),
-        )
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) onPause()
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) onStop()
+            onDestroy()
+        }
     }
 }

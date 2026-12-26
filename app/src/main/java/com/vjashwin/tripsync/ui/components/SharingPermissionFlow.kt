@@ -2,10 +2,8 @@ package com.vjashwin.tripsync.ui.components
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationManager
-import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
@@ -78,12 +76,7 @@ fun SharingPermissionFlow(onReady: () -> Unit, onCancel: () -> Unit) {
         ActivityResultContracts.StartActivityForResult(),
     ) { advance() }
 
-    fun appSettings() = settings.launch(
-        Intent(
-            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.fromParts("package", context.packageName, null),
-        ),
-    )
+    fun appSettings() = settings.launch(appSettingsIntent(context))
 
     // Reading checks makes this recompose after each answer.
     val step = checks.let { context.nextStep(skipped) }
@@ -159,7 +152,11 @@ fun SharingPermissionFlow(onReady: () -> Unit, onCancel: () -> Unit) {
             confirm = R.string.open_settings,
             onConfirm = {
                 // The list screen needs no extra permission, unlike the direct request.
-                settings.launch(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                openSettings(
+                    context,
+                    Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
+                    settings::launch,
+                )
             },
             dismiss = R.string.skip,
             onDismiss = { advance(Step.BATTERY) },
@@ -169,7 +166,9 @@ fun SharingPermissionFlow(onReady: () -> Unit, onCancel: () -> Unit) {
             title = R.string.gps_off_title,
             body = R.string.gps_off_body,
             confirm = R.string.open_settings,
-            onConfirm = { settings.launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
+            onConfirm = {
+                openSettings(context, Settings.ACTION_LOCATION_SOURCE_SETTINGS, settings::launch)
+            },
             dismiss = R.string.cancel,
             onDismiss = onCancel,
         )

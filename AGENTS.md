@@ -47,8 +47,8 @@ Before writing code, read:
 - The current database rules are in `README.md`. The phone remembers its room code
   locally.
 - `apikeys.md` is the user's private file: never open or commit it.
-- Phases 3A, 3B and 3C are done; the user tested and approved them. Phase 3D (optional Google map) is approved and merged. Phase 4 is
-  written and awaits the user's local test.
+- Phases 3A, 3B and 3C are done; the user tested and approved them. Phase 3D (optional Google map) is approved and merged. Phases 4
+  and 4A are done and approved. Phase 4B (UI improvements) is done and approved.
 
 ## 4. Non-negotiable constraints
 

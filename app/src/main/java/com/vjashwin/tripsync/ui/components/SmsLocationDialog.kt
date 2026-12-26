@@ -2,9 +2,7 @@ package com.vjashwin.tripsync.ui.components
 
 import android.Manifest
 import android.content.ActivityNotFoundException
-import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,17 +16,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.core.content.ContextCompat
 import com.vjashwin.tripsync.R
 import com.vjashwin.tripsync.data.location.currentLocation
+import com.vjashwin.tripsync.data.location.hasPreciseLocation
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
-
-private fun Context.hasLocation() =
-    ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
-        PackageManager.PERMISSION_GRANTED
 
 /**
  * Asks first, every time, then only opens the SMS app with the text filled in: the user picks
@@ -37,20 +32,21 @@ private fun Context.hasLocation() =
 @Composable
 fun SmsLocationDialog(onClose: () -> Unit) {
     val context = LocalContext.current
-    var allowed by remember { mutableStateOf(context.hasLocation()) }
+    val resources = LocalResources.current
+    var allowed by remember { mutableStateOf(context.hasPreciseLocation()) }
     var finding by remember { mutableStateOf(true) }
     var message by remember { mutableStateOf<String?>(null) }
     var noSmsApp by remember { mutableStateOf(false) }
 
     val permissions = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) { allowed = context.hasLocation() }
+    ) { allowed = context.hasPreciseLocation() }
 
     LaunchedEffect(allowed) {
         if (!allowed) return@LaunchedEffect
         finding = true
         message = currentLocation(context)?.let {
-            context.getString(
+            resources.getString(
                 R.string.sms_body,
                 String.format(Locale.US, "%.5f,%.5f", it.latitude, it.longitude),
                 DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it.time)),

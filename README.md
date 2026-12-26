@@ -25,7 +25,8 @@ no server, and no Play Store fee. The APK is shared directly.
 | Phase 2A — easier rooms | Complete: tested and approved |
 | Phase 3 — live map | Complete: tested and approved |
 | Phases 3A to 3D — sharing status, weak signal, maps | Complete: tested and approved |
-| Phase 4 — destination | Code written; awaiting local test |
+| Phases 4 and 4A - destination, finding places | Complete: tested and approved |
+| Phase 4B - UI improvements | Complete, approved |
 | Android SDK | Installed; path set in the git-ignored `local.properties` |
 | Firebase project / `google-services.json` | Per machine, user-owned (not committed) |
 | Build verification | `assembleDebug` passes |
@@ -39,8 +40,9 @@ name, and a live map with background location sharing.
 ## What it does
 
 - **Rooms** — create a room, get a 6-character code (no `0/O/1/I`), friends join with it.
-- **Live map** — every member is a coloured pin with their name and "last seen" time.
-- **Shared destination** — anyone can set it; everyone sees the same flag and straight-line
+- **Live map** - every member is a coloured circle with their initial. Tap one for "last seen",
+  distance and battery level. People close together share one circle with a count.
+- **Shared destination** — the trip owner sets it; everyone sees the same flag and straight-line
   distance; one tap opens turn-by-turn navigation in the phone's Google Maps app.
 - **Safety** — regroup pin, "someone is far behind" alert, "no signal / stale position" alert,
   SOS, and an "arrived" status within 100 m of the destination.
@@ -77,7 +79,7 @@ These are non-negotiable and shape every technical choice:
 Android app (Kotlin, Compose, MVVM)
  ├─ Auth        Firebase Auth (Google via Credential Manager)
  ├─ Map         MapLibre Native + OpenFreeMap "liberty" style (no API key)
- ├─ UI          Login, Home, Create/Join room, Map, Chat/voice sheet, Settings
+ ├─ UI          Login, trip list (first screen), create, trip, map with bottom sheet
  ├─ Service     LocationForegroundService
  │                ├─ FusedLocationProviderClient -> /locations/{code}/{uid}
  │                └─ room listeners -> local notifications (SOS, regroup, far behind, destination)
@@ -168,12 +170,14 @@ Maps_Merger/
       │  ├─ data/auth/         sign-in and profile repositories
       │  ├─ data/model/        plain data classes and member colours
       │  ├─ data/rooms/        room codes and room repository
-      │  └─ ui/                navigation, session ViewModel, screens/, theme/
+      │  └─ ui/                navigation, ViewModels, screens/, components/, theme/
       └─ res/                  strings, theme, adaptive launcher icon
 ```
 
-Further packages (`service/`, `map/`, `search/`) are added in the phase that first
-needs them. Keep files small and named after what they export.
+Also in that package: `data/location/`, `service/` (location sharing), `map/` (both map providers,
+shared camera and pins), `search/` and `util/`. Unit tests are in `app/src/test/`. Every screen has
+light, dark and large-font previews in Android Studio, except the map itself. Keep files small and
+named after what they export.
 
 ---
 

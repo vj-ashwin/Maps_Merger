@@ -62,7 +62,7 @@ class LocationForegroundService : Service() {
             ServiceCompat.startForeground(
                 this,
                 NOTIFICATION_ID,
-                notification(),
+                notification(backend.sharing.session()?.code),
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
                 } else {
@@ -72,7 +72,7 @@ class LocationForegroundService : Service() {
         } catch (e: Exception) {
             // Restarting from the background is refused without "Allow all the time".
             Log.w(TAG, "Foreground start refused: ${e.javaClass.simpleName}")
-            backend.sharing.clear()
+            backend.sharing.fail()
             return START_NOT_STICKY
         }
 
@@ -87,7 +87,7 @@ class LocationForegroundService : Service() {
 
         stopUpdates()
         if (!startUpdates(backend)) {
-            backend.sharing.stop()
+            backend.sharing.fail()
             stopSelf()
             return START_NOT_STICKY
         }
@@ -185,11 +185,11 @@ class LocationForegroundService : Service() {
             var first = true
             var lastSetAt: Long? = null
             try {
-                backend.rooms.observeDestination(session.code).collect { current ->
+                backend.destinations.observe(session.code).collect { current ->
                     if (!first && current != null && current.setAt != lastSetAt &&
                         current.setBy != session.uid
                     ) {
-                        notifyDestination(current.name)
+                        notifyDestination(session.code, current.name)
                     }
                     first = false
                     lastSetAt = current?.setAt
@@ -204,7 +204,7 @@ class LocationForegroundService : Service() {
 
     // Without notification permission Android simply does not show it.
     @SuppressLint("MissingPermission")
-    private fun notifyDestination(name: String) {
+    private fun notifyDestination(code: String, name: String) {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(
@@ -213,37 +213,33 @@ class LocationForegroundService : Service() {
                 NotificationManager.IMPORTANCE_DEFAULT,
             ),
         )
-        val open = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
         manager.notify(
             DESTINATION_NOTIFICATION_ID,
             NotificationCompat.Builder(this, DESTINATION_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_location)
                 .setContentTitle(getString(R.string.destination_changed))
                 .setContentText(name)
-                .setContentIntent(open)
+                .setContentIntent(openMap(code))
                 .setAutoCancel(true)
                 .build(),
         )
     }
 
-    private fun notification(): Notification {
+    private fun openMap(code: String?) = PendingIntent.getActivity(
+        this,
+        0,
+        Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_MAP_CODE, code),
+        // Otherwise Android keeps the trip of an earlier notification.
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun notification(code: String?): Notification {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
                 getString(R.string.channel_location),
                 NotificationManager.IMPORTANCE_LOW,
             ),
-        )
-        val open = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE,
         )
         val stop = PendingIntent.getService(
             this,
@@ -255,7 +251,7 @@ class LocationForegroundService : Service() {
             .setSmallIcon(R.drawable.ic_stat_location)
             .setContentTitle(getString(R.string.sharing_notification_title))
             .setContentText(getString(R.string.sharing_notification_body))
-            .setContentIntent(open)
+            .setContentIntent(openMap(code))
             .addAction(0, getString(R.string.sharing_stop), stop)
             .setOngoing(true)
             .build()

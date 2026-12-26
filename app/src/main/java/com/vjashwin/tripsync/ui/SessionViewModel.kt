@@ -11,11 +11,12 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.vjashwin.tripsync.Backend
+import com.vjashwin.tripsync.BuildConfig
 import com.vjashwin.tripsync.R
 import com.vjashwin.tripsync.SetupProblem
 import com.vjashwin.tripsync.data.model.UserProfile
+import com.vjashwin.tripsync.util.attempt
 import kotlin.coroutines.cancellation.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,6 +32,20 @@ sealed interface ProfileState {
     data object Error : ProfileState
 }
 
+/**
+ * What to show once the server has answered, or has not ([refreshed] is null). [atStart] is what
+ * the phone remembered and [shown] what is on screen now; they differ if the user renamed
+ * themselves meanwhile, and then the answer is already out of date.
+ */
+internal fun profileAfterRefresh(
+    atStart: UserProfile?,
+    shown: UserProfile?,
+    refreshed: UserProfile?,
+): ProfileState {
+    val profile = if (shown != atStart) shown else refreshed ?: shown
+    return if (profile == null) ProfileState.Error else ProfileState.Ready(profile)
+}
+
 data class SessionUiState(
     val signedIn: Boolean = false,
     val setupProblem: SetupProblem? = null,
@@ -40,6 +55,8 @@ data class SessionUiState(
     @StringRes val nameError: Int? = null,
     /** Code from a join link, waiting for the user to confirm. */
     val pendingCode: String? = null,
+    /** Trip whose map a notification asked for. */
+    val pendingMap: String? = null,
 )
 
 class SessionViewModel(private val backend: Backend) : ViewModel() {
@@ -64,22 +81,22 @@ class SessionViewModel(private val backend: Backend) : ViewModel() {
                 profileAttempt,
             ) { user, _ -> user }
                 .collectLatest { user ->
+                    val atStart = user?.let { backend.profiles.cached(it.uid) }
                     _state.update {
-                        it.copy(signedIn = user != null, profile = ProfileState.Loading)
+                        it.copy(
+                            signedIn = user != null,
+                            profile = atStart?.let(ProfileState::Ready) ?: ProfileState.Loading,
+                        )
                     }
                     if (user == null) return@collectLatest
 
-                    val profile = try {
-                        ProfileState.Ready(backend.profiles.saveProfile(user))
-                    } catch (e: TimeoutCancellationException) {
-                        ProfileState.Error
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Saving profile failed: ${e.javaClass.simpleName}")
-                        ProfileState.Error
-                    }
-                    _state.update { it.copy(profile = profile) }
+                    val refreshed = attempt(TAG, "Saving profile") {
+                        backend.profiles.saveProfile(user)
+                    }.getOrNull()
+                    val shown = (_state.value.profile as? ProfileState.Ready)?.profile
+                    val result = profileAfterRefresh(atStart, shown, refreshed)
+                    if (result is ProfileState.Ready) backend.profiles.cache(result.profile)
+                    _state.update { it.copy(profile = result) }
                 }
         }
     }
@@ -97,7 +114,7 @@ class SessionViewModel(private val backend: Backend) : ViewModel() {
                 throw e
             } catch (e: GetCredentialCancellationException) {
                 // Some phones also report a wrong SHA-1 as a cancellation.
-                R.string.sign_in_cancelled
+                if (BuildConfig.DEBUG) R.string.sign_in_cancelled_debug else R.string.sign_in_cancelled
             } catch (e: NoCredentialException) {
                 R.string.sign_in_no_account
             } catch (e: Exception) {
@@ -113,15 +130,11 @@ class SessionViewModel(private val backend: Backend) : ViewModel() {
         val appContext = context.applicationContext
         // While still signed in, so the database accepts the cleanup.
         ready.sharing.stop()
+        ready.profiles.clearCache()
+        _state.update { it.copy(pendingCode = null, pendingMap = null) }
         viewModelScope.launch {
-            try {
-                ready.auth.signOut(appContext)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Firebase is already signed out; only the saved account choice remains.
-                Log.w(TAG, "Clearing credential state failed: ${e.javaClass.simpleName}")
-            }
+            // Firebase signs out first; a failure only leaves the saved account choice.
+            attempt(TAG, "Clearing credential state") { ready.auth.signOut(appContext) }
         }
     }
 
@@ -133,21 +146,22 @@ class SessionViewModel(private val backend: Backend) : ViewModel() {
         _state.update { it.copy(nameError = null) }
 
         viewModelScope.launch {
-            try {
+            val result = attempt(TAG, "Renaming") {
                 ready.profiles.rename(profile.uid, name)
-                _state.update { it.copy(profile = ProfileState.Ready(profile.copy(name = name))) }
-                ready.rooms.savedCode(profile.uid)?.let {
+                val renamed = profile.copy(name = name)
+                ready.profiles.cache(renamed)
+                _state.update { it.copy(profile = ProfileState.Ready(renamed)) }
+                // Other trips are updated when they are next opened.
+                ready.rooms.recents.lastCode(profile.uid)?.let {
                     ready.rooms.updateMemberName(it, profile.uid, name)
                 }
-            } catch (e: TimeoutCancellationException) {
-                _state.update { it.copy(nameError = R.string.name_failed) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Renaming failed: ${e.javaClass.simpleName}")
-                _state.update { it.copy(nameError = R.string.name_failed) }
             }
+            if (result.isFailure) _state.update { it.copy(nameError = R.string.name_failed) }
         }
+    }
+
+    fun nameErrorShown() {
+        _state.update { it.copy(nameError = null) }
     }
 
     fun openLink(code: String) {
@@ -156,6 +170,16 @@ class SessionViewModel(private val backend: Backend) : ViewModel() {
 
     fun clearPendingCode() {
         _state.update { it.copy(pendingCode = null) }
+    }
+
+    fun openMap(code: String) {
+        // Any app can start the activity, so accept only a complete code.
+        val parsed = (backend as? Backend.Ready)?.rooms?.codes?.parse(code) ?: return
+        _state.update { it.copy(pendingMap = parsed) }
+    }
+
+    fun clearPendingMap() {
+        _state.update { it.copy(pendingMap = null) }
     }
 
     fun retryProfile() {

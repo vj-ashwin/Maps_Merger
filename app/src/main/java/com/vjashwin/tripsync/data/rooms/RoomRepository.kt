@@ -1,123 +1,32 @@
 package com.vjashwin.tripsync.data.rooms
 
-import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import com.google.firebase.database.DataSnapshot
-import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ServerValue
-import com.google.firebase.database.ValueEventListener
-import com.vjashwin.tripsync.data.model.Destination
-import com.vjashwin.tripsync.data.model.Place
-import com.vjashwin.tripsync.data.model.RecentTrip
 import com.vjashwin.tripsync.data.model.Room
 import com.vjashwin.tripsync.data.model.RoomMember
 import com.vjashwin.tripsync.data.model.UserProfile
-import kotlin.coroutines.cancellation.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flow
+import com.vjashwin.tripsync.data.snapshots
+import com.vjashwin.tripsync.util.attempt
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
-import org.json.JSONArray
-import org.json.JSONObject
 
 class RoomRepository(
-    context: Context,
     private val database: FirebaseDatabase,
     val codes: RoomCodes,
+    val recents: RecentTripsStore,
 ) {
-
-    private val prefs = context.getSharedPreferences("rooms", Context.MODE_PRIVATE)
-    private val connectivity = context.getSystemService(ConnectivityManager::class.java)
-
-    /**
-     * Firebase reads answer from its cache when offline, so they cannot show this. VALIDATED
-     * also rules out Wi-Fi that has no internet behind it.
-     */
-    fun isOnline(): Boolean =
-        connectivity.getNetworkCapabilities(connectivity.activeNetwork)
-            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
-
-    val online: Flow<Boolean> = flow {
-        while (true) {
-            emit(isOnline())
-            delay(ONLINE_CHECK_MS)
-        }
-    }.distinctUntilChanged()
-
-    /** The active trip on this phone. */
-    fun savedCode(uid: String): String? = prefs.getString(uid, null)
-
-    /** Closes the active trip without leaving it. */
-    fun deactivate(uid: String) {
-        prefs.edit().remove(uid).apply()
-    }
-
-    fun recents(uid: String): List<RecentTrip> {
-        val stored = prefs.getString(recentKey(uid), null) ?: return emptyList()
-        val array = JSONArray(stored)
-        return List(array.length()) { index ->
-            val item = array.getJSONObject(index)
-            RecentTrip(item.getString("code"), item.getString("name"), item.getLong("lastOpened"))
-        }
-    }
-
-    /** Makes this the active trip and puts it at the top of the recent list. */
-    fun remember(uid: String, code: String, name: String) {
-        val trip = RecentTrip(code, name, System.currentTimeMillis())
-        val before = recents(uid)
-        val after = RecentTrip.merge(listOf(trip), before)
-        prefs.edit().putString(uid, code).apply()
-        saveRecents(uid, after)
-
-        // Not awaited: the phone's copy is enough until the write reaches the server.
-        val remote = database.getReference("userRooms/$uid")
-        remote.child(code).setValue(trip.toValue())
-        before.filter { old -> after.none { it.code == old.code } }
-            .forEach { remote.child(it.code).removeValue() }
-    }
-
-    fun removeRecent(uid: String, code: String) {
-        if (savedCode(uid) == code) deactivate(uid)
-        saveRecents(uid, recents(uid).filterNot { it.code == code })
-        database.getReference("userRooms/$uid/$code").removeValue()
-    }
-
-    /** Merges the server's list into the phone's and drops trips that have ended. */
-    suspend fun syncRecents(uid: String): List<RecentTrip> {
-        val remote = withTimeout(TIMEOUT_MS) {
-            database.getReference("userRooms/$uid").get().await()
-        }.children.mapNotNull { it.toRecent() }
-
-        val ended = RecentTrip.merge(recents(uid), remote).map { it.code }.filter { code ->
-            try {
-                !exists(code)
-            } catch (e: TimeoutCancellationException) {
-                false
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                false
-            }
-        }
-        ended.forEach { removeRecent(uid, it) }
-
-        // Read the local list again: it may have changed while waiting.
-        val merged = RecentTrip.merge(recents(uid), remote.filterNot { it.code in ended })
-        saveRecents(uid, merged)
-        return merged
-    }
-
     /** False once the owner has ended the trip, or if the code never existed. */
-    suspend fun exists(code: String): Boolean = withTimeout(TIMEOUT_MS) {
+    private suspend fun exists(code: String): Boolean = withTimeout(TIMEOUT_MS) {
         database.getReference("joinCodes/$code").get().await().exists()
     }
+
+    /** True only when the server says so; an unreachable server does not count. */
+    suspend fun isGone(code: String): Boolean =
+        !attempt(TAG, "Checking a trip") { exists(code) }.getOrDefault(true)
+
+    suspend fun syncRecents(uid: String) = recents.sync(uid, ::isGone)
 
     suspend fun create(roomName: String, owner: UserProfile): String = withTimeout(TIMEOUT_MS) {
         var code = codes.generate()
@@ -135,11 +44,11 @@ class RoomRepository(
                 "joinCodes/$code" to mapOf("name" to roomName, "status" to STATUS_ACTIVE),
             ),
         ).await()
-        remember(owner.uid, code, roomName)
+        recents.remember(owner.uid, code, roomName)
         code
     }
 
-    /** Also used to reopen a recent trip. Returns false when no active trip has this code. */
+    /** Returns false when no active trip has this code. */
     suspend fun join(code: String, user: UserProfile): Boolean = withTimeout(TIMEOUT_MS) {
         // Non-members can read only this small node, not the room itself.
         val entry = database.getReference("joinCodes/$code").get().await()
@@ -154,7 +63,7 @@ class RoomRepository(
         } else if (current.child("name").getValue(String::class.java) != user.name) {
             member.child("name").setValue(user.name).await()
         }
-        remember(user.uid, code, entry.child("name").getValue(String::class.java).orEmpty())
+        recents.remember(user.uid, code, entry.child("name").getValue(String::class.java).orEmpty())
         true
     }
 
@@ -174,7 +83,7 @@ class RoomRepository(
                 ).await()
             }
         }
-        removeRecent(uid, code)
+        recents.remove(uid, code)
     }
 
     /** Owner only: removes the room, its join code and all its locations together. */
@@ -186,95 +95,16 @@ class RoomRepository(
                 ).await()
             }
         }
-        removeRecent(ownerUid, code)
-    }
-
-    /** The database rules let only the owner write it. */
-    suspend fun setDestination(code: String, uid: String, place: Place) {
-        withTimeout(TIMEOUT_MS) {
-            database.getReference("rooms/$code/destination").setValue(
-                mapOf(
-                    "lat" to place.lat,
-                    "lng" to place.lng,
-                    "name" to place.name,
-                    "setBy" to uid,
-                    "setAt" to ServerValue.TIMESTAMP,
-                ),
-            ).await()
-        }
-    }
-
-    suspend fun clearDestination(code: String) {
-        withTimeout(TIMEOUT_MS) {
-            database.getReference("rooms/$code/destination").removeValue().await()
-        }
-    }
-
-    fun observeDestination(code: String): Flow<Destination?> = callbackFlow {
-        val ref = database.getReference("rooms/$code/destination")
-        val listener = object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                trySend(snapshot.toDestination())
-            }
-
-            override fun onCancelled(error: DatabaseError) {
-                close(error.toException())
-            }
-        }
-        ref.addValueEventListener(listener)
-        awaitClose { ref.removeEventListener(listener) }
+        recents.remove(ownerUid, code)
     }
 
     /** Emits null if the room is gone. Fails if the database refuses access. */
-    fun observe(code: String): Flow<Room?> = callbackFlow {
-        val ref = database.getReference("rooms/$code")
-        val listener = object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                trySend(snapshot.toRoom(code))
-            }
-
-            override fun onCancelled(error: DatabaseError) {
-                close(error.toException())
-            }
-        }
-        ref.addValueEventListener(listener)
-        awaitClose { ref.removeEventListener(listener) }
-    }
+    fun observe(code: String): Flow<Room?> =
+        database.getReference("rooms/$code").snapshots { it.toRoom(code) }
 
     /** One read from the server, for pull to refresh. */
     suspend fun fetch(code: String): Room? = withTimeout(TIMEOUT_MS) {
         database.getReference("rooms/$code").get().await().toRoom(code)
-    }
-
-    private fun DataSnapshot.toDestination(): Destination? {
-        fun number(name: String) = child(name).value as? Number
-        return Destination(
-            lat = number("lat")?.toDouble() ?: return null,
-            lng = number("lng")?.toDouble() ?: return null,
-            name = child("name").getValue(String::class.java) ?: return null,
-            setBy = child("setBy").getValue(String::class.java).orEmpty(),
-            setAt = number("setAt")?.toLong() ?: 0L,
-        )
-    }
-
-    private fun recentKey(uid: String) = "recent_$uid"
-
-    private fun saveRecents(uid: String, trips: List<RecentTrip>) {
-        val array = JSONArray()
-        trips.forEach {
-            array.put(JSONObject(it.toValue()).put("code", it.code))
-        }
-        prefs.edit().putString(recentKey(uid), array.toString()).apply()
-    }
-
-    private fun RecentTrip.toValue() = mapOf("name" to name, "lastOpened" to lastOpened)
-
-    private fun DataSnapshot.toRecent(): RecentTrip? {
-        return RecentTrip(
-            code = key ?: return null,
-            name = child("name").getValue(String::class.java) ?: return null,
-            lastOpened = child("lastOpened").getValue(Long::class.java) ?: 0L,
-        )
     }
 
     private fun memberValue(user: UserProfile) = mapOf(
@@ -306,8 +136,8 @@ class RoomRepository(
     }
 
     private companion object {
+        const val TAG = "RoomRepository"
         const val TIMEOUT_MS = 15_000L
-        const val ONLINE_CHECK_MS = 3_000L
         const val STATUS_ACTIVE = "active"
     }
 }

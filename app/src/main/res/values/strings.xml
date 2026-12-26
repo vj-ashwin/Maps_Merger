@@ -4,7 +4,8 @@
 
     <string name="login_tagline">One map for the whole group.</string>
     <string name="sign_in_google">Sign in with Google</string>
-    <string name="sign_in_cancelled">Sign-in was cancelled. If you did not cancel it, check that this build\'s SHA-1 is added in Firebase.</string>
+    <string name="sign_in_cancelled">Sign-in was cancelled.</string>
+    <string name="sign_in_cancelled_debug">Sign-in was cancelled. If you did not cancel it, check that this build\'s SHA-1 is added in Firebase.</string>
     <string name="sign_in_no_account">No Google account is available. Add one in the phone\'s settings and try again.</string>
     <string name="sign_in_failed">Sign-in failed. Check your internet connection and try again.</string>
 
@@ -15,7 +16,6 @@
     <string name="profile_loading">Setting up your profile…</string>
     <string name="profile_error">Could not save your profile. Check your connection and try again.</string>
     <string name="profile_colour_hint">This is your colour on the group map.</string>
-    <string name="open_room">Trip room</string>
     <string name="sign_out">Sign out</string>
     <string name="retry">Try again</string>
 
@@ -27,15 +27,12 @@
     <string name="room_create">Create trip</string>
     <string name="room_code_label">Trip code</string>
     <string name="room_join">Join trip</string>
-    <string name="room_code_share">Share this code</string>
-    <string name="room_you">You</string>
     <string name="room_owner">Owner</string>
     <string name="room_leave">Leave trip</string>
     <string name="room_leave_confirm">You can join again with the same code while the trip is active.</string>
     <string name="room_end">End trip</string>
     <string name="room_end_confirm">This deletes the trip and its location data for everyone. It cannot be undone.</string>
     <string name="cancel">Cancel</string>
-    <string name="room_name_missing">Enter a trip name.</string>
     <string name="room_code_invalid">Enter a complete code, such as MANGO-TIGER-RIVER or an older 6-character code.</string>
     <string name="room_not_found">No active trip has that code.</string>
     <string name="room_ended">That trip has ended.</string>
@@ -62,7 +59,6 @@
     <string name="save">Save</string>
     <string name="map_open">Open map</string>
     <string name="map_loading">Loading the map…</string>
-    <string name="map_failed">Could not load this trip\'s map. Check your connection and try again.</string>
     <string name="map_unavailable">Map unavailable. Tap to try again.</string>
     <string name="map_attribution">OpenFreeMap © OpenMapTiles, data © OpenStreetMap</string>
     <string name="map_fit">Show all</string>
@@ -95,20 +91,16 @@
     <string name="gps_off_title">Location is off</string>
     <string name="gps_off_body">Turn on location on this phone to share it.</string>
     <string name="sharing_with">Sharing your location with %1$s</string>
-    <string name="stop">Stop</string>
-    <string name="trip_sharing_here">%1$s · sharing your location</string>
     <string name="not_sharing_here">Your location is not shared with this trip.</string>
     <string name="sharing_elsewhere">You are sharing with %1$s. Turning this on moves sharing here.</string>
     <string name="no_signal">No signal. Positions may be old.</string>
+    <string name="no_signal_recent">No signal, showing positions from just now.</string>
     <string name="no_signal_positions">No signal, showing positions from %1$d min ago.</string>
-    <string name="satellite">Satellite</string>
     <string name="satellite_attribution">EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)</string>
-    <string name="google_maps">Maps</string>
-    <string name="google_map">Google map</string>
     <string name="no_map_app">No map app found.</string>
     <string name="offline_button">Offline map</string>
     <string name="offline_title">Save this area</string>
-    <string name="offline_body">Saves the normal map for the area on screen, up to 50 MB. Use Wi-Fi or good signal. Save long routes in several parts. Satellite view is not saved.</string>
+    <string name="offline_body">Saves the normal map for the area on screen, up to 50 MB. Use Wi-Fi or good signal. Save long routes in several parts. Only the Standard map type works offline.</string>
     <string name="offline_save">Save area</string>
     <string name="offline_running">Saving: %1$d%%. Keep the app open.</string>
     <string name="offline_waiting">Waiting for signal: %1$d%%.</string>
@@ -118,7 +110,6 @@
     <string name="offline_failed">Could not save the area. Check your connection and try again.</string>
     <string name="offline_deleted">Saved areas deleted.</string>
     <string name="offline_delete">Delete saved areas</string>
-    <string name="sms_button">Send SMS</string>
     <string name="sms_title">Send my location by SMS</string>
     <string name="sms_finding">Finding your location…</string>
     <string name="sms_needs_location">Location access is needed to put your position in the message.</string>
@@ -127,11 +118,7 @@
     <string name="sms_open">Open SMS app</string>
     <string name="sms_body">I am here: https://maps.google.com/?q=%1$s (at %2$s)</string>
     <string name="destination_none">The owner has not set a destination yet.</string>
-    <string name="destination_none_owner">No destination yet. Long-press the map or search for a place.</string>
-    <string name="destination_from_you">%1$s from you, in a straight line</string>
     <string name="destination_no_position">Turn on sharing to see how far it is.</string>
-    <string name="destination_open">Open in Google Maps</string>
-    <string name="destination_search">Search place</string>
     <string name="destination_find">Find in Google Maps</string>
     <string name="destination_paste">Paste location</string>
     <string name="destination_paste_invalid">No coordinates copied. In Google Maps, long-press the place and copy its numbers, such as 11.41020, 76.69500.</string>
@@ -140,7 +127,6 @@
     <string name="destination_set">Set destination</string>
     <string name="destination_default_name">Dropped pin</string>
     <string name="destination_name_label">Name</string>
-    <string name="destination_label">Destination: %1$s</string>
     <string name="destination_offline">No internet connection. The destination was not changed.</string>
     <string name="destination_failed">Could not change the destination. Try again.</string>
     <string name="destination_changed">New destination</string>
@@ -152,4 +138,43 @@
     <string name="search_attribution">Search by your phone or OpenStreetMap. © OpenStreetMap contributors</string>
     <string name="arrived">Arrived</string>
     <string name="to_go">%1$s to go</string>
+    <string name="login_privacy">Only the people in your trip can see your location, and only while you share it.</string>
+    <string name="profile_open">Your profile</string>
+    <string name="menu_more">More options</string>
+    <string name="offline_trips">No internet connection. Showing what is saved on this phone.</string>
+    <string name="trip_opened">Opened %1$s</string>
+    <string name="trip_opened_now">Opened just now</string>
+    <string name="trip_tag_sharing">Sharing</string>
+    <string name="trips_show">Go to your trips</string>
+    <string name="room_invite">Invite people</string>
+    <string name="code_copy">Copy code</string>
+    <string name="code_copied">Code copied.</string>
+    <string name="qr_description">QR code to join this trip</string>
+    <string name="members_title">Members</string>
+    <string name="member_sharing">Sharing location</string>
+    <string name="destination_title">Destination</string>
+    <string name="destination_go">Go</string>
+    <string name="destination_go_to">Go to %1$s in Google Maps</string>
+    <string name="destination_change">Change</string>
+    <string name="destination_none_yet">No destination yet</string>
+    <string name="destination_long_press">You can also long-press the map to choose a spot.</string>
+    <string name="destination_owner_only">Only the trip owner can set the destination.</string>
+    <string name="destination_set_here">Set destination here</string>
+    <string name="destination_google_title">Or use Google Maps</string>
+    <string name="destination_step_find">1. Find the place, long-press it and copy its numbers.</string>
+    <string name="destination_step_paste">2. Come back here and paste them.</string>
+    <string name="map_type">Map type</string>
+    <string name="map_type_standard">Standard</string>
+    <string name="map_type_satellite">Satellite</string>
+    <string name="map_type_google">Google map</string>
+    <string name="map_type_google_satellite">Google satellite</string>
+    <string name="map_type_offline">Can be saved for offline use</string>
+    <string name="map_type_online">Needs internet</string>
+    <string name="map_tools">Tools</string>
+    <string name="map_group">%1$d people here: %2$s. Zoom in.</string>
+    <string name="sharing_starting">Starting…</string>
+    <string name="from_you">%1$s from you</string>
+    <string name="battery_level">Battery %1$d%%</string>
+    <string name="open_in_google_maps">Open in Google Maps</string>
+    <string name="member_in_maps">Open %1$s in Google Maps</string>
 </resources>

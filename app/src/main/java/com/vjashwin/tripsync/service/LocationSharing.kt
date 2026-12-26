@@ -18,10 +18,8 @@ class LocationSharing(
 ) {
     private val prefs = context.getSharedPreferences("sharing", Context.MODE_PRIVATE)
 
-    private val _code = MutableStateFlow<String?>(null)
-
-    /** The trip the service is currently sharing with. */
-    val code: StateFlow<String?> = _code.asStateFlow()
+    private val _state = MutableStateFlow<SharingState>(SharingState.Off)
+    val state: StateFlow<SharingState> = _state.asStateFlow()
 
     /** Survives the process being killed, so a restarted service can carry on. */
     fun session(): SharingSession? {
@@ -30,18 +28,29 @@ class LocationSharing(
         return SharingSession(code, uid)
     }
 
-    /** Call only while the app is on screen and location permission is granted. */
-    fun start(code: String, uid: String): Boolean {
-        stopUnless(code)
+    /**
+     * Call only while the app is on screen and location permission is granted. The result arrives
+     * in [state], because the service can still fail after Android accepts the request.
+     */
+    fun start(code: String, uid: String) {
+        if (session()?.code != code) stop()
         prefs.edit().putString(KEY_CODE, code).putString(KEY_UID, uid).apply()
-        return try {
+        _state.value = SharingState.Starting(code)
+        try {
             ContextCompat.startForegroundService(context, serviceIntent())
-            true
         } catch (e: Exception) {
             Log.w(TAG, "Could not start sharing: ${e.javaClass.simpleName}")
-            clear()
-            false
+            fail()
         }
+    }
+
+    /**
+     * Carries on after a force stop or an app update, which end the service without restarting
+     * it. Until then friends see an old position marked as shared. Call while on screen.
+     */
+    fun resume() {
+        val session = session() ?: return
+        if (_state.value == SharingState.Off) start(session.code, session.uid)
     }
 
     fun stop() {
@@ -53,23 +62,31 @@ class LocationSharing(
         if (session()?.code == code) stop()
     }
 
-    fun stopUnless(code: String) {
-        if (session()?.code != code) stop()
-    }
-
     /** Stops without touching the database, for when access is already gone. */
     fun clear() {
         prefs.edit().clear().apply()
-        _code.value = null
+        _state.value = SharingState.Off
         context.stopService(serviceIntent())
     }
 
+    fun clearIf(code: String) {
+        if (session()?.code == code) clear()
+    }
+
+    /** Stops and leaves a failure for the screen to show. */
+    fun fail() {
+        val code = session()?.code
+        // Friends must not keep seeing an old position marked as shared.
+        stop()
+        if (code != null) _state.value = SharingState.Failed(code)
+    }
+
     fun onServiceRunning(code: String) {
-        _code.value = code
+        _state.value = SharingState.On(code)
     }
 
     fun onServiceStopped() {
-        _code.value = null
+        _state.value = _state.value.afterServiceStopped()
     }
 
     private fun serviceIntent() = Intent(context, LocationForegroundService::class.java)

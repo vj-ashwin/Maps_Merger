@@ -2,14 +2,10 @@ package com.vjashwin.tripsync.data.location
 
 import android.util.Log
 import com.google.firebase.database.DataSnapshot
-import com.google.firebase.database.DatabaseError
-import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.FirebaseDatabase
-import com.google.firebase.database.ValueEventListener
 import com.vjashwin.tripsync.data.model.MemberLocation
-import kotlinx.coroutines.channels.awaitClose
+import com.vjashwin.tripsync.data.snapshots
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
 
 /** Writes are not awaited: offline persistence sends them when the signal returns. */
 class LocationRepository(private val database: FirebaseDatabase) {
@@ -77,20 +73,6 @@ class LocationRepository(private val database: FirebaseDatabase) {
 
     private fun sharingFlag(code: String, uid: String) =
         database.getReference("rooms/$code/members/$uid/sharing")
-
-    private fun <T> DatabaseReference.snapshots(map: (DataSnapshot) -> T): Flow<T> = callbackFlow {
-        val listener = object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                trySend(map(snapshot))
-            }
-
-            override fun onCancelled(error: DatabaseError) {
-                close(error.toException())
-            }
-        }
-        addValueEventListener(listener)
-        awaitClose { removeEventListener(listener) }
-    }
 
     private fun DataSnapshot.toLocation(): MemberLocation? {
         fun number(name: String) = child(name).value as? Number

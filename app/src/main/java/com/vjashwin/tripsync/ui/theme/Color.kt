@@ -9,6 +9,7 @@ val TripTealContainer = Color(0xFFB2DFDB)
 val TripInk = Color(0xFF102A26)
 val TripPaper = Color(0xFFF7F5F0)
 
+// Also in values-night/colors.xml, for the window behind the app at launch.
 val DarkBackground = Color(0xFF0F1513)
 val DarkSurface = Color(0xFF151C1A)
 val DarkOnSurface = Color(0xFFE0E4E1)

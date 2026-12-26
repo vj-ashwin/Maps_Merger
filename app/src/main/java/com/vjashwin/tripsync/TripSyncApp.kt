@@ -6,11 +6,15 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.DatabaseException
 import com.google.firebase.database.FirebaseDatabase
+import com.vjashwin.tripsync.data.ConnectivityMonitor
 import com.vjashwin.tripsync.data.auth.AuthRepository
 import com.vjashwin.tripsync.data.auth.ProfileRepository
 import com.vjashwin.tripsync.data.location.LocationRepository
+import com.vjashwin.tripsync.data.rooms.DestinationRepository
+import com.vjashwin.tripsync.data.rooms.RecentTripsStore
 import com.vjashwin.tripsync.data.rooms.RoomCodes
 import com.vjashwin.tripsync.data.rooms.RoomRepository
+import com.vjashwin.tripsync.map.MapSettings
 import com.vjashwin.tripsync.search.PlaceSearch
 import com.vjashwin.tripsync.service.LocationSharing
 
@@ -21,10 +25,13 @@ sealed interface Backend {
     class Ready(
         val auth: AuthRepository,
         val profiles: ProfileRepository,
+        val connectivity: ConnectivityMonitor,
         val rooms: RoomRepository,
+        val destinations: DestinationRepository,
         val locations: LocationRepository,
         val sharing: LocationSharing,
         val places: PlaceSearch,
+        val mapSettings: MapSettings,
     ) : Backend
     class NotConfigured(val problem: SetupProblem) : Backend
 }
@@ -63,12 +70,15 @@ class TripSyncApp : Application() {
             places = PlaceSearch(this),
             sharing = LocationSharing(this, locations),
             auth = AuthRepository(FirebaseAuth.getInstance(), getString(clientIdRes)),
-            profiles = ProfileRepository(database),
+            profiles = ProfileRepository(this, database),
+            connectivity = ConnectivityMonitor(this),
             rooms = RoomRepository(
-                this,
                 database,
                 RoomCodes(resources.openRawResource(R.raw.room_words).bufferedReader().readLines()),
+                RecentTripsStore(this, database),
             ),
+            destinations = DestinationRepository(database),
+            mapSettings = MapSettings(this),
         )
     }
 }
