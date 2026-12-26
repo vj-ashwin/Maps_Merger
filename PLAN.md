@@ -165,6 +165,9 @@ Starts after Phase 2 is approved and committed. Built in this order:
 
 When Phase 3 is built, location is shared with the active trip only (the last one opened).
 
+**Phase 2AA: Offline refresh**
+Pull to refresh without an internet connection says "No internet connection". "Up to date" is shown only after data was really fetched from the server.
+
 **Phase 3: Live map**
 Foreground location service, MapLibre map with OpenFreeMap tiles, runtime permission flow (foreground, then background, then notifications), live pins with name/colour/"last seen", camera that fits everyone.
 
@@ -248,3 +251,4 @@ Every improvement requested by the user is recorded here and in its phase in sec
 | Phase | Improvement | Status |
 |---|---|---|
 | 2A | Paste button, editable name, recent trips, word codes, share button, tap-to-join link, QR code, pull to refresh, screen flow, refresh fix | Done |
+| 2AA | Offline message on pull to refresh | Done |

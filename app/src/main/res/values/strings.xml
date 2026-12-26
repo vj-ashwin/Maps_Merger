@@ -48,6 +48,7 @@
     <string name="room_paste_invalid">The clipboard does not contain just a trip code.</string>
     <string name="room_recent">Your trips</string>
     <string name="room_up_to_date">Up to date.</string>
+    <string name="no_internet">No internet connection.</string>
     <string name="room_share">Share invite</string>
     <string name="share_message">Join my TripSync trip \"%1$s\".</string>
     <string name="room_show_qr">Show QR code</string>

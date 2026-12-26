@@ -126,7 +126,9 @@ class RoomViewModel(
         _state.update { it.copy(refreshing = true, upToDate = false, message = null) }
         viewModelScope.launch {
             var checked = false
-            if (!_state.value.busy) {
+            if (!rooms.isOnline()) {
+                _state.update { it.copy(message = R.string.no_internet) }
+            } else if (!_state.value.busy) {
                 when (val content = _state.value.content) {
                     is RoomContent.InRoom -> {
                         refreshRoom(content.room.code)
@@ -145,7 +147,15 @@ class RoomViewModel(
             // A cached answer returns at once. The indicator only hides again if the screen
             // had time to see that refreshing started.
             delay(MIN_REFRESH_MS)
-            _state.update { it.copy(refreshing = false, upToDate = checked && it.message == null) }
+            // The connection may have dropped while fetching.
+            val fetched = checked && rooms.isOnline()
+            _state.update {
+                it.copy(
+                    refreshing = false,
+                    upToDate = fetched && it.message == null,
+                    message = if (checked && !fetched) R.string.no_internet else it.message,
+                )
+            }
         }
     }
 

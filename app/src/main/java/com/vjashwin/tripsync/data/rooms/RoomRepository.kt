@@ -1,6 +1,8 @@
 package com.vjashwin.tripsync.data.rooms
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
@@ -27,6 +29,15 @@ class RoomRepository(
 ) {
 
     private val prefs = context.getSharedPreferences("rooms", Context.MODE_PRIVATE)
+    private val connectivity = context.getSystemService(ConnectivityManager::class.java)
+
+    /**
+     * Firebase reads answer from its cache when offline, so they cannot show this. VALIDATED
+     * also rules out Wi-Fi that has no internet behind it.
+     */
+    fun isOnline(): Boolean =
+        connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
 
     /** The active trip on this phone. */
     fun savedCode(uid: String): String? = prefs.getString(uid, null)
