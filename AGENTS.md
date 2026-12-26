@@ -66,9 +66,9 @@ Violating any of these is a defect, even if the code works:
 5. **Background tracking is mandatory.** Use a foreground service with
    `foregroundServiceType="location"`, a persistent notification, and the full Android 10–15
    permission order: foreground location -> background location -> `POST_NOTIFICATIONS`.
-6. **No scraping and no keyed services.** OpenFreeMap tiles have no key; Nominatim is used only on
-   explicit submit at max 1 request/second with a descriptive `User-Agent`; Android `Geocoder` is
-   the fallback. Never scrape notebook/Google/OSM pages.
+6. **No scraping and no keyed services.** OpenFreeMap tiles have no key; place search tries Android
+   `Geocoder` first, then Nominatim, only on explicit submit at max 1 request/second with a
+   descriptive `User-Agent`. Never scrape notebook/Google/OSM pages.
 7. **Secrets never enter the repo.** `google-services.json`, keystores, `local.properties`, and
    signing properties stay git-ignored. Never hardcode a key or invent a Firebase config.
 
@@ -188,7 +188,7 @@ Follow the tree in `PLAN.md` section 3. Rules requirements:
 - Show OSM/OpenFreeMap attribution; never remove it.
 - If tiles fail, keep the last view and still draw pins on a plain background.
 - Place search only on explicit submit (never search-as-you-type), one request at a time,
-  1 request/second max, with a descriptive `User-Agent`; fall back to `Geocoder`; fail visibly
+  1 request/second max, with a descriptive `User-Agent`; try `Geocoder` first; fail visibly
   when offline.
 - Navigation must use the Google Maps app intent, not a routing API.
 

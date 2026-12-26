@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 
 /**
- * Place search on the public Nominatim server, with the phone's Geocoder as fallback. The usage
+ * Place search with the phone's Geocoder, then the public Nominatim server. Nominatim's usage
  * policy allows only searches the user submits, one at a time, at most one per second, with a
  * User-Agent that identifies the app.
  */
@@ -29,13 +29,15 @@ class PlaceSearch(private val context: Context) {
 
     /** Empty when nothing matches. Throws [IOException] when neither service can be reached. */
     suspend fun search(query: String): List<Place> = withContext(Dispatchers.IO) {
-        try {
-            nominatim(query).ifEmpty { geocoderOrEmpty(query) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "Nominatim failed: ${e.javaClass.simpleName}")
-            geocoderOrEmpty(query).ifEmpty { throw IOException("Place search is unavailable") }
+        geocoderOrEmpty(query).ifEmpty {
+            try {
+                nominatim(query)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Nominatim failed: ${e.javaClass.simpleName}")
+                throw IOException("Place search is unavailable")
+            }
         }
     }
 

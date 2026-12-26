@@ -29,7 +29,7 @@ An Android app for small groups (3–5 people) travelling together. Everyone see
 | App type | Native Android, Kotlin + Jetpack Compose | Only native gives reliable background location through a foreground service. A web app stops tracking when the screen locks. |
 | Login | Firebase Authentication, Google provider (Credential Manager API) | Free, and it is what you asked for. |
 | Map display | **MapLibre Native for Android** + **OpenFreeMap** tiles (OpenStreetMap data) | Free, open source, no API key, no account, no card. OpenFreeMap's public instance states it has no limits on map views or requests. Google Maps is dropped because its SDK needs a billing account. |
-| Place search | Nominatim (OpenStreetMap's free geocoder), searched on submit, max 1 request/second, with a proper User-Agent | OpenFreeMap does not provide search. Nominatim's public server is fine for a small private group, but its usage policy forbids heavy use. Android's built-in `Geocoder` is the fallback. |
+| Place search | Android's built-in `Geocoder` first, then Nominatim (OpenStreetMap's free geocoder), searched on submit, max 1 request/second, with a proper User-Agent | OpenFreeMap does not provide search. Nominatim's public server is fine for a small private group, but its usage policy forbids heavy use. |
 | Navigation | Launch the phone's Google Maps app with a navigation intent (`google.navigation:q=lat,lng`), falling back to a generic `geo:` intent | Free and unlimited. This uses the app already on the phone, not the Google Maps API, so no key or billing is involved. |
 | Live data | **Firebase Realtime Database** (not Firestore) | Location updates are tiny and frequent. Firestore's free daily read/write caps would be exceeded in one trip day (see budget below). Realtime Database is limited by bandwidth, not per-operation counts. |
 | Notifications | Local notifications from a listener inside the foreground service | FCM push needs a server to send. The service already stays alive for location sharing, so it can listen and notify locally. |
@@ -284,6 +284,6 @@ Every improvement requested by the user is recorded here and in its phase in sec
 | 3B | Offline area download, latest position only, cached positions, offline status, SMS by hand | Done |
 | 3C | Satellite switch, "Open in Google Maps" | Done |
 | 3D | Optional Google map view | Done |
-| 4 | Only the owner sets the destination; everyone opens it in Google Maps | Built, awaiting test |
-| 4A | Find in Google Maps and paste the location; phone search first | Planned |
+| 4 | Only the owner sets the destination; everyone opens it in Google Maps | Done |
+| 4A | Find in Google Maps and paste the location; phone search first | Done |
 | 4B | UI improvements with Claude Opus 5.6 | Planned, scope open |

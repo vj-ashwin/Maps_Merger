@@ -260,6 +260,7 @@ private fun LiveMap(
                     onClearSearch()
                     searching = true
                 },
+                onPaste = { dropped = it },
                 onRemove = onClearDestination,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -393,6 +394,8 @@ private fun LiveMap(
     }
     dropped?.let { (lat, lng) ->
         DroppedPinDialog(
+            lat = lat,
+            lng = lng,
             onSave = {
                 dropped = null
                 onSetDestination(Place(it, lat, lng))

@@ -1,6 +1,7 @@
 package com.vjashwin.tripsync.ui.screens
 
 import android.Manifest
+import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,8 +37,10 @@ import com.vjashwin.tripsync.data.model.Destination
 import com.vjashwin.tripsync.data.model.MemberLocation
 import com.vjashwin.tripsync.data.model.Place
 import com.vjashwin.tripsync.ui.DestinationUiState
+import com.vjashwin.tripsync.ui.components.findInMaps
 import com.vjashwin.tripsync.ui.components.navigateTo
 import com.vjashwin.tripsync.util.distanceMetres
+import com.vjashwin.tripsync.util.parseCoordinates
 import java.util.Locale
 
 private const val MAX_PLACE_NAME = 120
@@ -54,10 +57,12 @@ fun DestinationCard(
     mine: MemberLocation?,
     state: DestinationUiState,
     onSearch: () -> Unit,
+    onPaste: (Pair<Double, Double>) -> Unit,
     onRemove: () -> Unit,
 ) {
     val context = LocalContext.current
     var removing by rememberSaveable { mutableStateOf(false) }
+    var pasteFailed by rememberSaveable { mutableStateOf(false) }
     // Without sharing there is no stored position, so take one fix, if already permitted.
     val fix by produceState<Pair<Double, Double>?>(null, destination != null, mine == null) {
         val allowed = ContextCompat.checkSelfPermission(
@@ -116,6 +121,30 @@ fun DestinationCard(
                     }
                 }
                 if (state.saving) CircularProgressIndicator()
+            }
+            Row {
+                TextButton(onClick = { findInMaps(context) }) {
+                    Text(stringResource(R.string.destination_find))
+                }
+                TextButton(
+                    onClick = {
+                        // The clipboard is read only on this tap.
+                        val clip = context.getSystemService(ClipboardManager::class.java)
+                        val text = clip?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+                        val spot = parseCoordinates(text)
+                        pasteFailed = spot == null
+                        spot?.let(onPaste)
+                    },
+                    enabled = !state.saving,
+                ) {
+                    Text(stringResource(R.string.destination_paste))
+                }
+            }
+            if (pasteFailed) {
+                Text(
+                    text = stringResource(R.string.destination_paste_invalid),
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
         }
     }
@@ -190,7 +219,12 @@ fun PlaceSearchDialog(
 
 /** Confirms a long-pressed spot and lets the owner name it. */
 @Composable
-fun DroppedPinDialog(onSave: (String) -> Unit, onClose: () -> Unit) {
+fun DroppedPinDialog(
+    lat: Double,
+    lng: Double,
+    onSave: (String) -> Unit,
+    onClose: () -> Unit,
+) {
     val default = stringResource(R.string.destination_default_name)
     var name by rememberSaveable { mutableStateOf(default) }
 
@@ -198,12 +232,18 @@ fun DroppedPinDialog(onSave: (String) -> Unit, onClose: () -> Unit) {
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.destination_set)) },
         text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it.take(MAX_PLACE_NAME) },
-                label = { Text(stringResource(R.string.destination_name_label)) },
-                singleLine = true,
-            )
+            Column {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(MAX_PLACE_NAME) },
+                    label = { Text(stringResource(R.string.destination_name_label)) },
+                    singleLine = true,
+                )
+                Text(
+                    text = String.format(Locale.US, "%.5f, %.5f", lat, lng),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         },
         confirmButton = {
             TextButton(onClick = { onSave(name) }, enabled = name.isNotBlank()) {

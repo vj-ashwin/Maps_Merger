@@ -83,7 +83,7 @@ Android app (Kotlin, Compose, MVVM)
  │                └─ room listeners -> local notifications (SOS, regroup, far behind, destination)
  ├─ Data        repositories over Firebase Realtime Database
  ├─ Voice       MediaRecorder (record) / MediaPlayer (play)
- └─ Search      Nominatim on explicit submit (max 1 req/s) -> Android Geocoder fallback
+ └─ Search      Android Geocoder -> Nominatim on explicit submit (max 1 req/s)
 
 Firebase Spark plan
  ├─ Authentication

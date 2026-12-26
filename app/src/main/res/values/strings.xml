@@ -132,6 +132,9 @@
     <string name="destination_no_position">Turn on sharing to see how far it is.</string>
     <string name="destination_open">Open in Google Maps</string>
     <string name="destination_search">Search place</string>
+    <string name="destination_find">Find in Google Maps</string>
+    <string name="destination_paste">Paste location</string>
+    <string name="destination_paste_invalid">No coordinates copied. In Google Maps, long-press the place and copy its numbers, such as 11.41020, 76.69500.</string>
     <string name="destination_remove">Remove destination</string>
     <string name="destination_remove_confirm">Remove the destination for everyone?</string>
     <string name="destination_set">Set destination</string>
@@ -146,7 +149,7 @@
     <string name="search_label">Place name</string>
     <string name="search_nothing">No places found.</string>
     <string name="search_failed">Search is unavailable. Check your connection.</string>
-    <string name="search_attribution">Search data © OpenStreetMap contributors</string>
+    <string name="search_attribution">Search by your phone or OpenStreetMap. © OpenStreetMap contributors</string>
     <string name="arrived">Arrived</string>
     <string name="to_go">%1$s to go</string>
 </resources>

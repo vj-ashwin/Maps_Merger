@@ -19,9 +19,15 @@ fun navigateTo(context: Context, lat: Double, lng: Double, label: String) {
     }
 }
 
+/** Opens the Google Maps app, or any map app, for the user to look a place up. */
+fun findInMaps(context: Context) = view(context, Uri.parse("geo:0,0?q="))
+
 /** Shows a position in the Google Maps app, or any map app. No API key is involved. */
 fun openInMaps(context: Context, lat: Double, lng: Double, label: String) {
-    val uri = Uri.parse("geo:$lat,$lng?q=$lat,$lng(${Uri.encode(label)})")
+    view(context, Uri.parse("geo:$lat,$lng?q=$lat,$lng(${Uri.encode(label)})"))
+}
+
+private fun view(context: Context, uri: Uri) {
     try {
         context.startActivity(
             Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.apps.maps"),
