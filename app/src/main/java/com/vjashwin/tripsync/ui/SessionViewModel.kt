@@ -111,6 +111,8 @@ class SessionViewModel(private val backend: Backend) : ViewModel() {
     fun signOut(context: Context) {
         val ready = backend as? Backend.Ready ?: return
         val appContext = context.applicationContext
+        // While still signed in, so the database accepts the cleanup.
+        ready.sharing.stop()
         viewModelScope.launch {
             try {
                 ready.auth.signOut(appContext)

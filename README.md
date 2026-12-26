@@ -23,13 +23,14 @@ no server, and no Play Store fee. The APK is shared directly.
 | Phase 1 — skeleton + login | Complete: tested on a phone and approved |
 | Phase 2 — rooms | Complete: tested and approved |
 | Phase 2A — easier rooms | Complete: tested and approved |
+| Phase 3 — live map | Complete: tested and approved |
 | Android SDK | Installed; path set in the git-ignored `local.properties` |
 | Firebase project / `google-services.json` | Per machine, user-owned (not committed) |
 | Build verification | `assembleDebug` passes |
 
 The app has Google sign-in, a saved profile, sign-out, and trip rooms (create, join by code,
 member list, leave, end trip), recent trips, invites by share, link or QR code, and an editable
-name. There is no map yet.
+name, and a live map with background location sharing.
 
 ---
 
@@ -232,7 +233,7 @@ The `com.google.gms.google-services` plugin is applied automatically **only when
 `app/google-services.json` exists. Without it the app builds, but the login screen only reports
 that Firebase is not set up.
 
-#### Database rules (Phase 2A)
+#### Database rules (Phase 3)
 
 Replace the whole rules editor content with this and publish it.
 
@@ -305,7 +306,16 @@ Replace the whole rules editor content with this and publish it.
         ".read": "auth != null && root.child('rooms').child($code).child('members').child(auth.uid).exists()",
         ".write": "auth != null && !newData.exists() && root.child('rooms').child($code).child('ownerUid').val() === auth.uid",
         "$uid": {
-          ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($code).child('members').child(auth.uid).exists()"
+          ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($code).child('members').child(auth.uid).exists()",
+          ".validate": "newData.hasChildren(['lat', 'lng', 'ts'])",
+          "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+          "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+          "accuracy": { ".validate": "newData.isNumber()" },
+          "speed": { ".validate": "newData.isNumber()" },
+          "bearing": { ".validate": "newData.isNumber()" },
+          "battery": { ".validate": "newData.isNumber()" },
+          "ts": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
         }
       }
     }

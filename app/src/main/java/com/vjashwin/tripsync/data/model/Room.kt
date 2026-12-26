@@ -13,4 +13,5 @@ data class RoomMember(
     /** One of [MemberColors.palette], as #RRGGBB. */
     val color: String,
     val joinedAt: Long,
+    val sharing: Boolean,
 )

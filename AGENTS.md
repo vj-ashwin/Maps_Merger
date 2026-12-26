@@ -36,6 +36,7 @@ Before writing code, read:
 
 - Phases 0 and 1 are done; the user tested Phase 1 on a phone and approved it.
 - Phases 2 (rooms) and 2A (easier rooms, plus 2AA offline refresh) are done; the user tested and approved them.
+- Phase 3 (live map, location service) is done; the user tested and approved it.
 - `app/google-services.json` is supplied by the user, is git-ignored, and is **not** committed.
   The `com.google.gms.google-services` plugin is applied only when that file exists.
 - The Android SDK path is set in the git-ignored `local.properties`.
@@ -46,8 +47,7 @@ Before writing code, read:
 - The current database rules (Phase 2) are in `README.md`. The phone remembers its room code
   locally.
 - `apikeys.md` is the user's private file: never open or commit it.
-- Current work: Phase 2A (`PLAN.md` section 5), then the user's local test and approval, then
-  Phase 3.
+- Next: Phases 3A, 3B, 3C (`PLAN.md` section 5), one at a time, then Phase 4.
 
 ## 4. Non-negotiable constraints
 

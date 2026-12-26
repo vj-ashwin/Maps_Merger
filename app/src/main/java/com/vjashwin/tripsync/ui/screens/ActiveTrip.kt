@@ -43,6 +43,7 @@ fun ActiveTrip(
     room: Room,
     uid: String,
     busy: Boolean,
+    onOpenMap: (String) -> Unit,
     onLeave: (Room) -> Unit,
     onEndTrip: (Room) -> Unit,
 ) {
@@ -55,6 +56,10 @@ fun ActiveTrip(
         ?.let { "https://$it/join/${room.code}" }
 
     Text(text = room.name, style = MaterialTheme.typography.headlineSmall)
+    Spacer(Modifier.height(16.dp))
+    Button(onClick = { onOpenMap(room.code) }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.map_open))
+    }
     Spacer(Modifier.height(16.dp))
     Text(
         text = stringResource(R.string.room_code_share),

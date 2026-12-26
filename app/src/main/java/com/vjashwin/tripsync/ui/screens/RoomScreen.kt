@@ -36,6 +36,7 @@ fun RoomScreen(
     onCreate: (String) -> Unit,
     onJoin: (String) -> Unit,
     onOpen: (String) -> Unit,
+    onOpenMap: (String) -> Unit,
     onShowCreate: () -> Unit,
     onBackToList: () -> Unit,
     onLeave: (Room) -> Unit,
@@ -97,7 +98,7 @@ fun RoomScreen(
                 }
 
                 is RoomContent.InRoom ->
-                    ActiveTrip(content.room, uid, state.busy, onLeave, onEndTrip)
+                    ActiveTrip(content.room, uid, state.busy, onOpenMap, onLeave, onEndTrip)
             }
 
             Spacer(Modifier.height(16.dp))

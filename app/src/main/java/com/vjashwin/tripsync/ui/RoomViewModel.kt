@@ -12,6 +12,7 @@ import com.vjashwin.tripsync.data.model.RecentTrip
 import com.vjashwin.tripsync.data.model.Room
 import com.vjashwin.tripsync.data.model.UserProfile
 import com.vjashwin.tripsync.data.rooms.RoomRepository
+import com.vjashwin.tripsync.service.LocationSharing
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
@@ -43,6 +44,7 @@ data class RoomUiState(
 class RoomViewModel(
     private val rooms: RoomRepository,
     private val profile: UserProfile,
+    private val sharing: LocationSharing,
 ) : ViewModel() {
     private val _state = MutableStateFlow(RoomUiState())
     val state: StateFlow<RoomUiState> = _state.asStateFlow()
@@ -84,6 +86,8 @@ class RoomViewModel(
     fun openTrip(code: String) {
         observer?.cancel()
         openCode = code
+        // Location goes only to the trip that was opened last.
+        sharing.stopUnless(code)
         _state.update { it.copy(content = RoomContent.Loading, message = null, upToDate = false) }
         observer = viewModelScope.launch {
             // The listener stays silent while offline with nothing cached.
@@ -207,12 +211,14 @@ class RoomViewModel(
 
     fun leave(room: Room) = runAction(R.string.room_leave_failed, onFailure = ::retry) {
         observer?.cancel()
+        sharing.stopIf(room.code)
         rooms.leave(room.code, profile.uid)
         showList()
     }
 
     fun endTrip(room: Room) = runAction(R.string.room_end_failed, onFailure = ::retry) {
         observer?.cancel()
+        sharing.stopIf(room.code)
         rooms.endTrip(room.code, profile.uid)
         showList()
     }
@@ -265,6 +271,7 @@ class RoomViewModel(
     }
 
     private fun tripEnded(code: String) {
+        if (sharing.session()?.code == code) sharing.clear()
         rooms.removeRecent(profile.uid, code)
         _state.update { it.copy(message = R.string.room_ended) }
         showList()
@@ -312,7 +319,11 @@ class RoomViewModel(
         private const val LOAD_TIMEOUT_MS = 15_000L
         private const val MIN_REFRESH_MS = 600L
 
-        fun factory(rooms: RoomRepository, profile: UserProfile): ViewModelProvider.Factory =
-            viewModelFactory { initializer { RoomViewModel(rooms, profile) } }
+        fun factory(
+            rooms: RoomRepository,
+            profile: UserProfile,
+            sharing: LocationSharing,
+        ): ViewModelProvider.Factory =
+            viewModelFactory { initializer { RoomViewModel(rooms, profile, sharing) } }
     }
 }

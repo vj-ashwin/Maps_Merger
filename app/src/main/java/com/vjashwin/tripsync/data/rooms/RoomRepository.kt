@@ -241,6 +241,7 @@ class RoomRepository(
             name = child("name").getValue(String::class.java) ?: return null,
             color = child("color").getValue(String::class.java) ?: return null,
             joinedAt = child("joinedAt").getValue(Long::class.java) ?: 0L,
+            sharing = child("sharing").getValue(Boolean::class.java) == true,
         )
     }
 

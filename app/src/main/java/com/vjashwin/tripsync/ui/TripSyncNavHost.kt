@@ -19,12 +19,16 @@ import com.vjashwin.tripsync.Backend
 import com.vjashwin.tripsync.TripSyncApp
 import com.vjashwin.tripsync.ui.screens.HomeScreen
 import com.vjashwin.tripsync.ui.screens.LoginScreen
+import com.vjashwin.tripsync.ui.screens.MapScreen
 import com.vjashwin.tripsync.ui.screens.RoomScreen
 
 private object Routes {
     const val LOGIN = "login"
     const val HOME = "home"
     const val ROOM = "room"
+    const val MAP = "map/{code}"
+
+    fun map(code: String) = "map/$code"
 }
 
 @Composable
@@ -59,7 +63,7 @@ fun TripSyncNavHost(viewModel: SessionViewModel, modifier: Modifier = Modifier) 
             if (profile != null && backend != null) {
                 // Scoped to this destination, so signing out discards it.
                 val room: RoomViewModel = viewModel(
-                    factory = RoomViewModel.factory(backend.rooms, profile),
+                    factory = RoomViewModel.factory(backend.rooms, profile, backend.sharing),
                 )
                 val roomState by room.state.collectAsStateWithLifecycle()
                 RoomScreen(
@@ -68,6 +72,9 @@ fun TripSyncNavHost(viewModel: SessionViewModel, modifier: Modifier = Modifier) 
                     parseCode = backend.rooms.codes::parse,
                     onCreate = room::create,
                     onJoin = room::join,
+                    onOpenMap = { code ->
+                        navController.navigate(Routes.map(code)) { launchSingleTop = true }
+                    },
                     onOpen = room::openTrip,
                     onShowCreate = room::showCreate,
                     onBackToList = room::backToList,
@@ -92,6 +99,33 @@ fun TripSyncNavHost(viewModel: SessionViewModel, modifier: Modifier = Modifier) 
                         )
                     }
                 }
+            }
+        }
+        composable(Routes.MAP) { entry ->
+            val profile = (state.profile as? ProfileState.Ready)?.profile
+            val backend = (context.applicationContext as TripSyncApp).backend as? Backend.Ready
+            val code = entry.arguments?.getString("code")
+            if (profile != null && backend != null && code != null) {
+                val map: MapViewModel = viewModel(
+                    factory = MapViewModel.factory(
+                        backend.rooms,
+                        backend.locations,
+                        backend.sharing,
+                        code,
+                        profile.uid,
+                    ),
+                )
+                val content by map.content.collectAsStateWithLifecycle()
+                val sharingCode by map.sharingCode.collectAsStateWithLifecycle()
+                MapScreen(
+                    content = content,
+                    uid = profile.uid,
+                    sharingHere = sharingCode == code,
+                    onStartSharing = map::startSharing,
+                    onStopSharing = map::stopSharing,
+                    onRetry = map::load,
+                    onBack = { navController.popBackStack() },
+                )
             }
         }
     }
