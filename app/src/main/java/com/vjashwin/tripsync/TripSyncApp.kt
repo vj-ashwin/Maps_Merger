@@ -8,12 +8,17 @@ import com.google.firebase.database.DatabaseException
 import com.google.firebase.database.FirebaseDatabase
 import com.vjashwin.tripsync.data.auth.AuthRepository
 import com.vjashwin.tripsync.data.auth.ProfileRepository
+import com.vjashwin.tripsync.data.rooms.RoomRepository
 
 /** What is still missing from the Firebase setup. */
 enum class SetupProblem { NO_CONFIG_FILE, NO_WEB_CLIENT_ID, NO_DATABASE_URL }
 
 sealed interface Backend {
-    class Ready(val auth: AuthRepository, val profiles: ProfileRepository) : Backend
+    class Ready(
+        val auth: AuthRepository,
+        val profiles: ProfileRepository,
+        val rooms: RoomRepository,
+    ) : Backend
     class NotConfigured(val problem: SetupProblem) : Backend
 }
 
@@ -47,6 +52,7 @@ class TripSyncApp : Application() {
         return Backend.Ready(
             auth = AuthRepository(FirebaseAuth.getInstance(), getString(clientIdRes)),
             profiles = ProfileRepository(database),
+            rooms = RoomRepository(this, database),
         )
     }
 }

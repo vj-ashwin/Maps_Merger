@@ -13,9 +13,10 @@ Before writing code, read:
 
 `PLAN.md` and `PROMPT.md` are the **source of truth**.
 
-> **Never edit `PLAN.md` or `PROMPT.md`.** Not for typos, not for reformatting, not for notes.
-> If a requirement looks wrong, incomplete, or impossible, raise it with the user. Agent guidance
-> belongs only in this file.
+> **Never edit `PROMPT.md`.** Edit `PLAN.md` only to record an improvement the user has asked for
+> (its phase in section 5, the log in section 11, and any section it changes). Not for typos or
+> reformatting. If a requirement looks wrong or impossible, raise it with the user. Agent guidance
+> belongs only in this file. Where `PLAN.md` and `PROMPT.md` differ, `PLAN.md` wins.
 
 ## 2. Project identity
 
@@ -33,8 +34,8 @@ Before writing code, read:
 
 ## 3. Current state
 
-- Phase 0 is done. Phase 1 code is written (Google sign-in, profile, sign-out, Login/Home/Room
-  screens) and `assembleDebug` has passed. It is **not yet verified on a real phone**.
+- Phases 0 and 1 are done; the user tested Phase 1 on a phone and approved it.
+- Phase 2 (rooms) is done; the user tested and approved it.
 - `app/google-services.json` is supplied by the user, is git-ignored, and is **not** committed.
   The `com.google.gms.google-services` plugin is applied only when that file exists.
 - The Android SDK path is set in the git-ignored `local.properties`.
@@ -42,9 +43,11 @@ Before writing code, read:
   `gradle.properties`. These are compatibility settings; do not remove them without migrating.
 - Library versions are held to ones that support `compileSdk 36`. Newer AndroidX releases need
   SDK 37, so do not bump them without asking.
-- Phase 1 database rules are in `README.md`. Room rules come in Phase 2.
+- The current database rules (Phase 2) are in `README.md`. The phone remembers its room code
+  locally.
 - `apikeys.md` is the user's private file: never open or commit it.
-- Next gate: **Phase 1 phone test**, then the user's approval. Do not start Phase 2 before it.
+- Current work: Phase 2A (`PLAN.md` section 5), then the user's local test and approval, then
+  Phase 3.
 
 ## 4. Non-negotiable constraints
 
@@ -83,7 +86,20 @@ Violating any of these is a defect, even if the code works:
 7. **Escalate before architectural changes** not covered by `PLAN.md`: new dependencies that
    define a boundary (routing/voice/DI/map providers), changing the database schema or rules
    model, adding a new cloud service, changing the package name, or adding new OAuth scopes.
-8. **Do not touch `PLAN.md` or `PROMPT.md`.** Propose changes to the user instead.
+8. **`PROMPT.md` is read-only.** `PLAN.md` changes only as described in section 1.
+
+### Approval and commit workflow (every phase)
+
+1. Code only the current phase.
+2. Report **what was built** and **what to test locally**, including manual steps. Then stop.
+3. Do not commit until the user has tested locally and approved. Then commit as
+   `Phase X completed`.
+4. Improvements the user asks for become sub-phases `XA`, `XB`, `XC`, and so on. If they are
+   requested along with approval of Phase X, commit `Phase X completed` first.
+5. Record each improvement in `PLAN.md` before coding it.
+6. Each sub-phase follows steps 1 to 3 and is committed as `Phase XA completed`.
+
+Never commit secrets or unrelated files. Do not push unless the user asks.
 
 ## 6. Required package layout
 
@@ -148,7 +164,9 @@ Follow the tree in `PLAN.md` section 3. Rules requirements:
 - Rules must be tested for **allowed and denied** access in the Rules Playground, including
   nested paths. Paste the final rules JSON in the phase report for the user to install.
 - Never weaken a rule just to make a client read work; fix the data shape instead.
-- Room codes: 6 characters from an unambiguous alphabet (no `0/O/1/I`), non-sequential.
+- Room codes: 6 characters from an unambiguous alphabet (no `0/O/1/I`), non-sequential. From
+  Phase 2A, new codes are three random words from a 2,048-word list; old codes stay valid.
+- `/userRooms/{uid}` (Phase 2A) is readable and writable only by that `uid`.
 
 ## 9. Location, battery, and cost rules
 
@@ -212,6 +230,7 @@ A phase is complete only when all are true:
 | 0 | Environment, Firebase project, `google-services.json` | Project opens and builds |
 | 1 | Compose skeleton, navigation, Google sign-in, profile | Login and sign-out on a real phone |
 | 2 | Rooms, 6-character codes, members, end trip, rules | Two accounts share one room; rules deny outsiders |
+| 2A | Paste, editable name, recent trips, word codes, share, join link, QR | Join by paste, link and QR on two phones; name and recent trips survive reinstall |
 | 3 | Live map, foreground location, permission flow | Pin updates with the screen locked |
 | 4 | Shared destination, search, navigation intent | Destination syncs; Google Maps opens |
 | 5 | Regroup, far-behind, stale-position, SOS, arrived | Alerts arrive with the screen locked |
@@ -231,7 +250,10 @@ Escalate to the user before:
 - Changing the Realtime Database schema, the join mechanism, or the security-rule model.
 - Adding a new permission beyond location, background location, and notifications.
 - Adding an architectural dependency (WebRTC stack, DI framework, media library).
-- Editing `PLAN.md` or `PROMPT.md` (the answer is no — propose the change instead).
+- Editing `PROMPT.md` (the answer is no), or `PLAN.md` for anything but a requested improvement.
+
+Already approved for Phase 2A: the `/userRooms` node, word codes, Firebase Hosting (static join
+page only) and ZXing `core`.
 
 ## 15. Manual steps owned by the user
 

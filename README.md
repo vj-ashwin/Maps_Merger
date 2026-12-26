@@ -20,12 +20,14 @@ no server, and no Play Store fee. The APK is shared directly.
 | Item | State |
 | --- | --- |
 | Phase 0 — environment | Complete: Gradle project, Compose skeleton, dependency catalog, launch screen |
-| Phase 1 — skeleton + login | Code written and builds; not yet tested on a phone |
+| Phase 1 — skeleton + login | Complete: tested on a phone and approved |
+| Phase 2 — rooms | Complete: tested and approved |
 | Android SDK | Installed; path set in the git-ignored `local.properties` |
 | Firebase project / `google-services.json` | Per machine, user-owned (not committed) |
 | Build verification | `assembleDebug` passes |
 
-The app has Google sign-in, a saved profile, and sign-out. Rooms are an empty placeholder.
+The app has Google sign-in, a saved profile, sign-out, and trip rooms (create, join by code,
+member list, leave, end trip). There is no map yet.
 
 ---
 
@@ -157,6 +159,7 @@ Maps_Merger/
       │  ├─ TripSyncApp.kt     Application class, Firebase wiring
       │  ├─ data/auth/         sign-in and profile repositories
       │  ├─ data/model/        plain data classes and member colours
+      │  ├─ data/rooms/        room codes and room repository
       │  └─ ui/                navigation, session ViewModel, screens/, theme/
       └─ res/                  strings, theme, adaptive launcher icon
 ```
@@ -224,9 +227,9 @@ The `com.google.gms.google-services` plugin is applied automatically **only when
 `app/google-services.json` exists. Without it the app builds, but the login screen only reports
 that Firebase is not set up.
 
-#### Database rules (Phase 1)
+#### Database rules (Phase 2)
 
-Only profiles are open; everything else is denied until Phase 2 adds room rules.
+Replace the whole rules editor content with this and publish it.
 
 ```json
 {
@@ -245,6 +248,49 @@ Only profiles are open; everything else is denied until Phase 2 adds room rules.
         "photoUrl": { ".validate": "newData.isString()" },
         "$other": { ".validate": false }
       }
+    },
+    "joinCodes": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && !root.child('rooms').child($code).exists() && newData.parent().parent().child('rooms').child($code).child('ownerUid').val() === auth.uid) || (!newData.exists() && root.child('rooms').child($code).child('ownerUid').val() === auth.uid))",
+        ".validate": "newData.hasChildren(['name', 'status'])",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60" },
+        "status": { ".validate": "newData.val() === 'active'" },
+        "$other": { ".validate": false }
+      }
+    },
+    "rooms": {
+      "$code": {
+        ".read": "auth != null && data.child('members').child(auth.uid).exists()",
+        ".write": "auth != null && ((!data.exists() && $code.matches(/^[A-HJ-NP-Z2-9]{6}$/) && newData.child('ownerUid').val() === auth.uid) || (data.child('ownerUid').val() === auth.uid && !newData.exists()))",
+        ".validate": "newData.hasChildren(['name', 'ownerUid', 'status', 'createdAt'])",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60" },
+        "ownerUid": { ".validate": "newData.val() === auth.uid" },
+        "status": { ".validate": "newData.val() === 'active'" },
+        "createdAt": { ".validate": "newData.isNumber()" },
+        "members": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($code).child('ownerUid').exists() && ((newData.exists() && root.child('joinCodes').child($code).child('status').val() === 'active') || (!newData.exists() && root.child('rooms').child($code).child('ownerUid').val() !== auth.uid))",
+            ".validate": "$uid === auth.uid && newData.hasChildren(['name', 'color', 'joinedAt', 'sharing'])",
+            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100" },
+            "color": { ".validate": "newData.isString() && newData.val().matches(/^#(D32F2F|1976D2|388E3C|F57C00|7B1FA2|C2185B|5D4037|455A64)$/)" },
+            "joinedAt": { ".validate": "newData.isNumber()" },
+            "sharing": { ".validate": "newData.isBoolean()" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    },
+    "locations": {
+      "$code": {
+        ".read": "auth != null && root.child('rooms').child($code).child('members').child(auth.uid).exists()",
+        ".write": "auth != null && !newData.exists() && root.child('rooms').child($code).child('ownerUid').val() === auth.uid",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($code).child('members').child(auth.uid).exists()"
+        }
+      }
     }
   }
 }
@@ -260,6 +306,23 @@ Rules Playground checks (data for writes: `{"name":"Test","color":"#1976D2"}`):
 | set | `/users/alice/name` | `bob` | Denied |
 | get | `/users/alice` | signed out | Denied |
 | get | `/rooms/ABC234` | `alice` | Denied |
+
+Room checks. Create a trip in the app first, then replace `CODE` with its code and `OWNER` with
+your UID (Firebase console, Authentication -> Users). `mallory` is a made-up outsider.
+`MEMBER` means `{"name":"M","color":"#1976D2","joinedAt":1,"sharing":false}`.
+
+| # | Operation | Path | Signed in as | Data | Expected |
+| --- | --- | --- | --- | --- | --- |
+| 1 | read | `/rooms/CODE` | `OWNER` | | Allowed |
+| 2 | read | `/rooms/CODE` | `mallory` | | Denied |
+| 3 | read | `/joinCodes/CODE` | `mallory` | | Allowed |
+| 4 | read | `/joinCodes` | `mallory` | | Denied |
+| 5 | read | `/locations/CODE` | `mallory` | | Denied |
+| 6 | set | `/rooms/CODE/members/mallory` | `mallory` | `MEMBER` | Allowed (joining by code) |
+| 7 | set | `/rooms/CODE/members/alice` | `mallory` | `MEMBER` | Denied |
+| 8 | set | `/rooms/CODE/name` | `mallory` | `"x"` | Denied |
+| 9 | set | `/joinCodes/CODE/name` | `mallory` | `"x"` | Denied |
+| 10 | set | `/locations/CODE/mallory` | `mallory` | `{"lat":1}` | Denied |
 
 ### 3. Run
 

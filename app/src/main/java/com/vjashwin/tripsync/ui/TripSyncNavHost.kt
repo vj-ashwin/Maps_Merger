@@ -7,9 +7,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.vjashwin.tripsync.Backend
+import com.vjashwin.tripsync.TripSyncApp
 import com.vjashwin.tripsync.ui.screens.HomeScreen
 import com.vjashwin.tripsync.ui.screens.LoginScreen
 import com.vjashwin.tripsync.ui.screens.RoomScreen
@@ -45,7 +48,26 @@ fun TripSyncNavHost(viewModel: SessionViewModel, modifier: Modifier = Modifier) 
             )
         }
         composable(Routes.ROOM) {
-            RoomScreen(onBack = { navController.popBackStack() })
+            val profile = (state.profile as? ProfileState.Ready)?.profile
+            val backend = (context.applicationContext as TripSyncApp).backend as? Backend.Ready
+            if (profile != null && backend != null) {
+                // Scoped to this destination, so signing out discards it.
+                val room: RoomViewModel = viewModel(
+                    factory = RoomViewModel.factory(backend.rooms, profile),
+                )
+                val roomState by room.state.collectAsStateWithLifecycle()
+                RoomScreen(
+                    state = roomState,
+                    uid = profile.uid,
+                    onCreate = room::create,
+                    onJoin = room::join,
+                    onLeave = { room.leave(it) },
+                    onEndTrip = { room.endTrip(it) },
+                    onRetry = room::load,
+                    onForget = room::forgetRoom,
+                    onBack = { navController.popBackStack() },
+                )
+            }
         }
     }
 

@@ -79,6 +79,12 @@ Nominatim (OSM): optional place-name search, one request per submit
 
 /locations/{code}/{uid}
     lat, lng, accuracy, speed, bearing, battery, ts
+
+/joinCodes/{code}                 // Phase 2
+    name, status
+
+/userRooms/{uid}/{code}           // Phase 2A; readable and writable only by that uid
+    name, lastOpened
 ```
 
 ### Security rules (starting point; OpenCode should refine and test)
@@ -142,6 +148,20 @@ Compose project, navigation, Google sign-in, profile (name, colour).
 **Phase 2: Rooms**
 Create room (generates 6-character code), join by code, member list, leave room, owner can end trip.
 
+**Phase 2A: Easier rooms (improvements to Phases 1 and 2)**
+Starts after Phase 2 is approved and committed. Built in this order:
+
+1. **Paste button** for the trip code. It reads the clipboard only when tapped and accepts only a complete, valid code (spaces at either end ignored). Anything else is rejected with a message and the field is left unchanged. Typing or long-press pasting must not silently cut longer text into a wrong code.
+2. **Editable name.** The Google name is the default and can be changed from Home. Later launches must not overwrite it. The new name also updates the member entry in the current trip. Maximum 30 characters.
+3. **Recent trips.** Up to 5, with one active at a time. Switching does not leave the other trips. Saved on the phone and in `/userRooms/{uid}` so the list survives reinstalling (free on Spark). Ended trips are removed from the list. A trip can be reopened as often as wanted until its owner ends it.
+4. **Word codes** such as `MANGO-TIGER-RIVER`: three words from a bundled list of 2,048, used for new trips instead of 6 characters. Existing 6-character codes keep working. The paste check and database rules accept both formats.
+5. **Share button** using the Android share sheet (WhatsApp, SMS, email). No new permissions.
+6. **Tap-to-join link**, `https://<project>.web.app/join/<code>`, served as static files by Firebase Hosting on the free Spark plan and verified as an Android App Link. It opens the app and asks before joining. Without the app, the page shows the code. No server code.
+7. **QR code** of the join link, shown in the app and scanned with the phone's normal camera. Uses ZXing `core` to draw it; no scanner or camera permission in the app.
+8. **Pull down to refresh** on the trip screen, which fetches the current data from the server.
+
+When Phase 3 is built, location is shared with the active trip only.
+
 **Phase 3: Live map**
 Foreground location service, MapLibre map with OpenFreeMap tiles, runtime permission flow (foreground, then background, then notifications), live pins with name/colour/"last seen", camera that fits everyone.
 
@@ -188,6 +208,7 @@ WebRTC push-to-talk. Only if Phase 6 isn't enough.
 7. Download `google-services.json` and place it in `app/`.
 8. Do **not** enable billing, and do **not** create any Google Maps API key. The map needs no key.
 9. Add `local.properties`, `google-services.json` and your keystore to `.gitignore` if the repo is public.
+10. Phase 2A, tap-to-join link: set up **Firebase Hosting** (free on Spark), add the debug **SHA-256** (and later the release one) to the link verification file, and deploy the page.
 
 ---
 
@@ -213,4 +234,14 @@ Build a signed release APK (`./gradlew assembleRelease`), share through Drive or
 
 ## 10. Things deliberately left out (to stay free and simple)
 
-Google Maps SDK and any Google Cloud billing, Cloud Functions, Firebase Storage, FCM server push, paid Directions/Routes APIs, in-app turn-by-turn routing, Google Play listing, iOS, user-to-user private chats, trip history across months.
+Google Maps SDK and any Google Cloud billing, Cloud Functions, Firebase Storage, FCM server push, paid Directions/Routes APIs, in-app turn-by-turn routing, Google Play listing, iOS, user-to-user private chats, trip history across months. (The Phase 2A list of up to 5 recent trips only reopens trips that are still active; it keeps no history of ended ones.)
+
+---
+
+## 11. Improvement log
+
+Every improvement requested by the user is recorded here and in its phase in section 5.
+
+| Phase | Improvement | Status |
+|---|---|---|
+| 2A | Paste button, editable name, recent trips, word codes, share button, tap-to-join link, QR code, pull to refresh | Planned |

@@ -20,6 +20,29 @@
     <string name="retry">Try again</string>
 
     <string name="room_empty_title">No room yet</string>
-    <string name="room_empty_body">Creating and joining rooms is coming next.</string>
+    <string name="room_empty_body">Start a trip, or join one with a friend\'s code.</string>
+    <string name="room_loading">Loading your trip…</string>
+    <string name="room_load_failed">Could not load your trip. Check your connection and try again.</string>
+    <string name="room_forget">Remove this trip from this phone</string>
+    <string name="room_name_label">Trip name</string>
+    <string name="room_create">Create trip</string>
+    <string name="room_code_label">6-character code</string>
+    <string name="room_join">Join trip</string>
+    <string name="room_code_share">Share this code</string>
+    <string name="room_you">You</string>
+    <string name="room_owner">Owner</string>
+    <string name="room_leave">Leave trip</string>
+    <string name="room_leave_confirm">You can join again with the same code while the trip is active.</string>
+    <string name="room_end">End trip</string>
+    <string name="room_end_confirm">This deletes the trip and its location data for everyone. It cannot be undone.</string>
+    <string name="cancel">Cancel</string>
+    <string name="room_name_missing">Enter a trip name.</string>
+    <string name="room_code_incomplete">Enter all 6 characters of the code. Codes never contain 0, O, 1 or I.</string>
+    <string name="room_not_found">No active trip has that code.</string>
+    <string name="room_ended">That trip has ended.</string>
+    <string name="room_create_failed">Could not create the trip. Check your connection and try again.</string>
+    <string name="room_join_failed">Could not join the trip. Check your connection and try again.</string>
+    <string name="room_leave_failed">Could not leave the trip. Check your connection and try again.</string>
+    <string name="room_end_failed">Could not end the trip. Check your connection and try again.</string>
     <string name="back">Back</string>
 </resources>

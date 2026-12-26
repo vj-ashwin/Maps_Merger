@@ -25,6 +25,7 @@ keystore.properties
 signing.properties
 
 # Secrets / environment files
+apikeys.md
 .env
 .env.*
 !.env.example
