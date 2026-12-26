@@ -187,7 +187,8 @@ Foreground location service, MapLibre map with OpenFreeMap tiles, runtime permis
 - Map / Satellite switch. Satellite uses EOX Sentinel-2 cloudless (no key; about 10 m per pixel; non-commercial licence; attribution shown). The normal map stays the default and is the one downloaded for offline use. Esri imagery is left out because its terms expect an account and key.
 - "Open in Google Maps" for a friend's position, using an intent.
 
-**Google Maps inside the app: not doing.** No Google Maps API key, card or billing.
+**Phase 3D: Google map view (trial, on branch `phase-3d-google-maps`)**
+An optional "Google map" switch on the map screen showing the same pins, with Google's satellite view. The free map stays the default and is the only one saved for offline use. Uses the user's own key from `local.properties` (`MAPS_API_KEY`), in a Google Cloud project separate from Firebase so Firebase stays on Spark. Only Maps SDK for Android; no map ID. Tested, approved and merged into `main`.
 
 **Phase 4: Destination + navigation**
 Improvement (replaces "anyone can set it" for the destination): only the trip owner selects or changes the destination, by long-pressing the map or searching a place name. Everyone sees it, and an "Open in Google Maps" button opens the current destination in the phone's Google Maps app through an intent, with no API key. If the owner changes it, the next tap opens the new one; a route already open in Google Maps does not change by itself. Database rules let only the owner write it.
@@ -274,4 +275,5 @@ Every improvement requested by the user is recorded here and in its phase in sec
 | 3A | Sharing status and Stop on list and trip screens; browsing keeps sharing on | Done |
 | 3B | Offline area download, latest position only, cached positions, offline status, SMS by hand | Done |
 | 3C | Satellite switch, "Open in Google Maps" | Done |
+| 3D | Optional Google map view | Done |
 | 4 | Only the owner sets the destination; everyone opens it in Google Maps | Planned |

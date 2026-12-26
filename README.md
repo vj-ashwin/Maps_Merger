@@ -354,6 +354,13 @@ your UID (Firebase console, Authentication -> Users). `mallory` is a made-up out
 | 11 | read | `/userRooms/OWNER` | `OWNER` | | Allowed |
 | 12 | read | `/userRooms/OWNER` | `mallory` | | Denied |
 
+#### Optional Google map
+
+Add `MAPS_API_KEY=your-key` to the git-ignored `local.properties`; without it the switch is
+hidden. The key needs Maps SDK for Android only, restricted to `com.vjashwin.tripsync` and your
+SHA-1, in a Google Cloud project **separate from Firebase** (linking billing to the Firebase
+project moves it off Spark).
+
 #### Join links and QR codes (Firebase Hosting, free on Spark)
 
 Needs [Node.js](https://nodejs.org). Run from the repository root, with your own project ID:

@@ -47,7 +47,8 @@ Before writing code, read:
 - The current database rules (Phase 2) are in `README.md`. The phone remembers its room code
   locally.
 - `apikeys.md` is the user's private file: never open or commit it.
-- Phases 3A, 3B and 3C are done; the user tested and approved them. Next on `main`: Phase 4.
+- Phases 3A, 3B and 3C are done; the user tested and approved them. Phase 3D (optional Google map) is approved and merged. Next:
+  Phase 4.
 
 ## 4. Non-negotiable constraints
 
@@ -259,8 +260,10 @@ Already approved for Phase 2A: the `/userRooms` node, word codes, Firebase Hosti
 page only) and ZXing `core`.
 
 Already approved for Phases 3B and 3C: OpenFreeMap offline downloads within its limits, SMS through
-the phone's SMS app (never `SEND_SMS`), and EOX Sentinel-2 satellite tiles. Google Maps inside the
-app was dropped: no API key or billing.
+the phone's SMS app (never `SEND_SMS`), and EOX Sentinel-2 satellite tiles. Phase 3D is a
+user-approved exception to constraint 2: Maps SDK for Android
+with the user's key from `local.properties`, billing on a project separate from Firebase. No other
+Google Maps API.
 
 ## 15. Manual steps owned by the user
 

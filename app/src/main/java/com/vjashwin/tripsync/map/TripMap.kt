@@ -91,8 +91,24 @@ fun TripMap(
     pins: List<MapPin>,
     fitRequest: Int,
     satellite: Boolean,
+    google: Boolean,
     state: TripMapState,
     modifier: Modifier = Modifier,
+) {
+    if (google) {
+        GoogleTripMap(pins, fitRequest, satellite, modifier)
+    } else {
+        FreeTripMap(pins, fitRequest, satellite, state, modifier)
+    }
+}
+
+@Composable
+private fun FreeTripMap(
+    pins: List<MapPin>,
+    fitRequest: Int,
+    satellite: Boolean,
+    state: TripMapState,
+    modifier: Modifier,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -229,7 +245,7 @@ private fun fit(map: MapLibreMap, pins: List<MapPin>, padding: Int) {
 }
 
 @Composable
-private fun Pin(pin: MapPin, modifier: Modifier) {
+internal fun Pin(pin: MapPin, modifier: Modifier) {
     Column(
         modifier = modifier.alpha(if (pin.stale) 0.55f else 1f),
         horizontalAlignment = Alignment.CenterHorizontally,

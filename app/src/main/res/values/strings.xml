@@ -104,6 +104,7 @@
     <string name="satellite">Satellite</string>
     <string name="satellite_attribution">EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)</string>
     <string name="google_maps">Maps</string>
+    <string name="google_map">Google map</string>
     <string name="no_map_app">No map app found.</string>
     <string name="offline_button">Offline map</string>
     <string name="offline_title">Save this area</string>

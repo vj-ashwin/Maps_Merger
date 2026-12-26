@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
+import com.vjashwin.tripsync.BuildConfig
 import com.vjashwin.tripsync.R
 import com.vjashwin.tripsync.data.model.MemberLocation
 import com.vjashwin.tripsync.map.DownloadState
@@ -128,6 +129,7 @@ private fun LiveMap(
     val context = LocalContext.current
     val mapState = remember { TripMapState() }
     var satellite by rememberSaveable { mutableStateOf(false) }
+    var google by rememberSaveable { mutableStateOf(false) }
     var askingPermission by rememberSaveable { mutableStateOf(false) }
     var startFailed by rememberSaveable { mutableStateOf(false) }
     var sendingSms by rememberSaveable { mutableStateOf(false) }
@@ -182,9 +184,23 @@ private fun LiveMap(
                 pins = pins,
                 fitRequest = fitRequest,
                 satellite = satellite,
+                google = google,
                 state = mapState,
                 modifier = Modifier.fillMaxSize(),
             )
+            if (BuildConfig.HAS_GOOGLE_MAPS) {
+                FilterChip(
+                    selected = google,
+                    onClick = { google = !google },
+                    label = { Text(stringResource(R.string.google_map)) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                    ),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(8.dp),
+                )
+            }
             FilterChip(
                 selected = satellite,
                 onClick = { satellite = !satellite },
@@ -273,7 +289,8 @@ private fun LiveMap(
                 TextButton(onClick = { fitRequest++ }, enabled = pins.isNotEmpty()) {
                     Text(stringResource(R.string.map_fit))
                 }
-                TextButton(onClick = { saving = true }) {
+                // Google's map cannot be saved, so this belongs to the free map only.
+                TextButton(onClick = { saving = true }, enabled = !google) {
                     Text(stringResource(R.string.offline_button))
                 }
                 TextButton(onClick = { sendingSms = true }) {

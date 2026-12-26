@@ -1,4 +1,5 @@
 import groovy.json.JsonSlurper
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -21,6 +22,11 @@ val joinHost: String = file("google-services.json").takeIf { it.exists() }?.let 
     "${project["project_id"]}.web.app"
 }.orEmpty()
 
+// Optional, from the git-ignored local.properties. Without it the Google view is hidden.
+val mapsApiKey: String = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}.getProperty("MAPS_API_KEY", "")
+
 android {
     namespace = "com.vjashwin.tripsync"
     compileSdk = 36
@@ -33,6 +39,8 @@ android {
         versionName = "0.1.0"
 
         buildConfigField("String", "JOIN_HOST", "\"$joinHost\"")
+        buildConfigField("boolean", "HAS_GOOGLE_MAPS", mapsApiKey.isNotEmpty().toString())
+        manifestPlaceholders["mapsApiKey"] = mapsApiKey
         manifestPlaceholders["joinHost"] = joinHost.ifEmpty { "unconfigured.invalid" }
 
         vectorDrawables {
@@ -98,6 +106,7 @@ dependencies {
 
     implementation(libs.play.services.location)
     implementation(libs.maplibre)
+    implementation(libs.play.services.maps)
     implementation(libs.zxing.core)
     implementation(libs.kotlinx.coroutines.play.services)
 
