@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.vjashwin.tripsync",
+      "sha256_cert_fingerprints": [
+        "76:21:68:50:F3:19:D5:6E:5B:3D:89:75:1A:AF:67:67:46:98:8A:FF:A4:86:F6:ED:37:50:23:C6:79:C3:8F:F0"
+      ]
+    }
+  }
+]

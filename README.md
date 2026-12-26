@@ -22,12 +22,14 @@ no server, and no Play Store fee. The APK is shared directly.
 | Phase 0 — environment | Complete: Gradle project, Compose skeleton, dependency catalog, launch screen |
 | Phase 1 — skeleton + login | Complete: tested on a phone and approved |
 | Phase 2 — rooms | Complete: tested and approved |
+| Phase 2A — easier rooms | Complete: tested and approved |
 | Android SDK | Installed; path set in the git-ignored `local.properties` |
 | Firebase project / `google-services.json` | Per machine, user-owned (not committed) |
 | Build verification | `assembleDebug` passes |
 
 The app has Google sign-in, a saved profile, sign-out, and trip rooms (create, join by code,
-member list, leave, end trip). There is no map yet.
+member list, leave, end trip), recent trips, invites by share, link or QR code, and an editable
+name. There is no map yet.
 
 ---
 
@@ -114,6 +116,9 @@ which is cheap for a group of five. Full estimate in [`PLAN.md`](./PLAN.md) sect
 
 /locations/{code}/{uid}
     lat, lng, accuracy, speed, bearing, battery, ts
+
+/userRooms/{uid}/{code}                               // private recent trips (Phase 2A)
+    name, lastOpened
 ```
 
 Security rules are written in Phase 2 and tested in the Rules Playground. Reads are restricted to
@@ -227,7 +232,7 @@ The `com.google.gms.google-services` plugin is applied automatically **only when
 `app/google-services.json` exists. Without it the app builds, but the login screen only reports
 that Firebase is not set up.
 
-#### Database rules (Phase 2)
+#### Database rules (Phase 2A)
 
 Replace the whole rules editor content with this and publish it.
 
@@ -262,7 +267,7 @@ Replace the whole rules editor content with this and publish it.
     "rooms": {
       "$code": {
         ".read": "auth != null && data.child('members').child(auth.uid).exists()",
-        ".write": "auth != null && ((!data.exists() && $code.matches(/^[A-HJ-NP-Z2-9]{6}$/) && newData.child('ownerUid').val() === auth.uid) || (data.child('ownerUid').val() === auth.uid && !newData.exists()))",
+        ".write": "auth != null && ((!data.exists() && $code.matches(/^([A-HJ-NP-Z2-9]{6}|[A-Z]{3,8}-[A-Z]{3,8}-[A-Z]{3,8})$/) && newData.child('ownerUid').val() === auth.uid) || (data.child('ownerUid').val() === auth.uid && !newData.exists()))",
         ".validate": "newData.hasChildren(['name', 'ownerUid', 'status', 'createdAt'])",
         "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60" },
         "ownerUid": { ".validate": "newData.val() === auth.uid" },
@@ -281,6 +286,18 @@ Replace the whole rules editor content with this and publish it.
           }
         },
         "$other": { ".validate": false }
+      }
+    },
+    "userRooms": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "$code": {
+          ".validate": "newData.hasChildren(['name', 'lastOpened'])",
+          "name": { ".validate": "newData.isString() && newData.val().length <= 60" },
+          "lastOpened": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        }
       }
     },
     "locations": {
@@ -323,6 +340,22 @@ your UID (Firebase console, Authentication -> Users). `mallory` is a made-up out
 | 8 | set | `/rooms/CODE/name` | `mallory` | `"x"` | Denied |
 | 9 | set | `/joinCodes/CODE/name` | `mallory` | `"x"` | Denied |
 | 10 | set | `/locations/CODE/mallory` | `mallory` | `{"lat":1}` | Denied |
+| 11 | read | `/userRooms/OWNER` | `OWNER` | | Allowed |
+| 12 | read | `/userRooms/OWNER` | `mallory` | | Denied |
+
+#### Join links and QR codes (Firebase Hosting, free on Spark)
+
+Needs [Node.js](https://nodejs.org). Run from the repository root, with your own project ID:
+
+```powershell
+npx firebase-tools login
+npx firebase-tools deploy --only hosting --project YOUR_PROJECT_ID
+```
+
+Then check that `https://YOUR_PROJECT_ID.web.app/.well-known/assetlinks.json` opens, and
+reinstall the app so Android verifies the link. The fingerprint in
+`hosting/public/.well-known/assetlinks.json` belongs to one machine's debug key. Add the
+SHA-256 from `signingReport` for any other build key, including the release key.
 
 ### 3. Run
 

@@ -8,6 +8,7 @@ import com.google.firebase.database.DatabaseException
 import com.google.firebase.database.FirebaseDatabase
 import com.vjashwin.tripsync.data.auth.AuthRepository
 import com.vjashwin.tripsync.data.auth.ProfileRepository
+import com.vjashwin.tripsync.data.rooms.RoomCodes
 import com.vjashwin.tripsync.data.rooms.RoomRepository
 
 /** What is still missing from the Firebase setup. */
@@ -52,7 +53,11 @@ class TripSyncApp : Application() {
         return Backend.Ready(
             auth = AuthRepository(FirebaseAuth.getInstance(), getString(clientIdRes)),
             profiles = ProfileRepository(database),
-            rooms = RoomRepository(this, database),
+            rooms = RoomRepository(
+                this,
+                database,
+                RoomCodes(resources.openRawResource(R.raw.room_words).bufferedReader().readLines()),
+            ),
         )
     }
 }

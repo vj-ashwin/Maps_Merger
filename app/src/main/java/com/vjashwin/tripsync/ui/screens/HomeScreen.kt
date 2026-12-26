@@ -1,5 +1,12 @@
 package com.vjashwin.tripsync.ui.screens
 
+import androidx.annotation.StringRes
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +39,8 @@ import com.vjashwin.tripsync.ui.ProfileState
 @Composable
 fun HomeScreen(
     profile: ProfileState,
+    @StringRes nameError: Int?,
+    onRename: (String) -> Unit,
     onRetry: () -> Unit,
     onOpenRoom: () -> Unit,
     onSignOut: () -> Unit,
@@ -60,7 +69,8 @@ fun HomeScreen(
                 Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
             }
 
-            is ProfileState.Ready -> ProfileSummary(profile.profile, onOpenRoom)
+            is ProfileState.Ready ->
+                ProfileSummary(profile.profile, nameError, onRename, onOpenRoom)
         }
 
         Spacer(Modifier.height(16.dp))
@@ -69,7 +79,13 @@ fun HomeScreen(
 }
 
 @Composable
-private fun ProfileSummary(profile: UserProfile, onOpenRoom: () -> Unit) {
+private fun ProfileSummary(
+    profile: UserProfile,
+    @StringRes nameError: Int?,
+    onRename: (String) -> Unit,
+    onOpenRoom: () -> Unit,
+) {
+    var editing by rememberSaveable { mutableStateOf(false) }
     Box(
         modifier = Modifier
             .size(72.dp)
@@ -84,6 +100,20 @@ private fun ProfileSummary(profile: UserProfile, onOpenRoom: () -> Unit) {
     }
     Spacer(Modifier.height(16.dp))
     Text(text = profile.name, style = MaterialTheme.typography.headlineSmall)
+    TextButton(onClick = { editing = true }) { Text(stringResource(R.string.name_change)) }
+    if (nameError != null) {
+        Text(text = stringResource(nameError), color = MaterialTheme.colorScheme.error)
+    }
+    if (editing) {
+        NameDialog(
+            current = profile.name,
+            onSave = {
+                editing = false
+                onRename(it)
+            },
+            onDismiss = { editing = false },
+        )
+    }
     Spacer(Modifier.height(4.dp))
     Text(
         text = stringResource(R.string.profile_colour_hint),
@@ -94,4 +124,27 @@ private fun ProfileSummary(profile: UserProfile, onOpenRoom: () -> Unit) {
     Button(onClick = onOpenRoom, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.open_room))
     }
+}
+
+@Composable
+private fun NameDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf(current.take(30)) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.name_change)) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it.take(30) },
+                label = { Text(stringResource(R.string.name_label)) },
+                singleLine = true,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(name) }, enabled = name.isNotBlank()) {
+                Text(stringResource(R.string.save))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }

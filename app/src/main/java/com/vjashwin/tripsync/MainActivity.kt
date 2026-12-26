@@ -1,5 +1,6 @@
 package com.vjashwin.tripsync
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -20,12 +21,30 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // A recreated activity still holds the old intent; only handle a link once.
+        if (savedInstanceState == null) handleLink(intent)
         setContent {
             TripSyncTheme {
                 Scaffold { innerPadding ->
                     TripSyncNavHost(sessionViewModel, Modifier.padding(innerPadding))
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleLink(intent)
+    }
+
+    // Links come from outside the app: check them here, and ask before joining.
+    private fun handleLink(intent: Intent) {
+        if (intent.action != Intent.ACTION_VIEW) return
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val uri = intent.data ?: return
+        val path = uri.pathSegments
+        if (uri.host == BuildConfig.JOIN_HOST && path.size == 2 && path[0] == "join") {
+            sessionViewModel.openLink(path[1])
         }
     }
 }

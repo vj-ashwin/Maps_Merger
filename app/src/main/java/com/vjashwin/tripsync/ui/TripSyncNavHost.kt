@@ -6,6 +6,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.navigation.compose.currentBackStackEntryAsState
+import com.vjashwin.tripsync.R
+import com.vjashwin.tripsync.ui.screens.ConfirmDialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -42,6 +46,8 @@ fun TripSyncNavHost(viewModel: SessionViewModel, modifier: Modifier = Modifier) 
         composable(Routes.HOME) {
             HomeScreen(
                 profile = state.profile,
+                nameError = state.nameError,
+                onRename = viewModel::rename,
                 onRetry = viewModel::retryProfile,
                 onOpenRoom = { navController.navigate(Routes.ROOM) { launchSingleTop = true } },
                 onSignOut = { viewModel.signOut(context) },
@@ -59,15 +65,43 @@ fun TripSyncNavHost(viewModel: SessionViewModel, modifier: Modifier = Modifier) 
                 RoomScreen(
                     state = roomState,
                     uid = profile.uid,
+                    parseCode = backend.rooms.codes::parse,
                     onCreate = room::create,
                     onJoin = room::join,
+                    onOpen = room::openTrip,
+                    onShowCreate = room::showCreate,
+                    onBackToList = room::backToList,
                     onLeave = { room.leave(it) },
                     onEndTrip = { room.endTrip(it) },
-                    onRetry = room::load,
+                    onRefresh = room::refresh,
+                    onRetry = room::retry,
                     onForget = room::forgetRoom,
                     onBack = { navController.popBackStack() },
                 )
+                state.pendingCode?.let { code ->
+                    // Wait until the current trip has loaded, so joining is not ignored.
+                    if (!roomState.busy) {
+                        ConfirmDialog(
+                            title = R.string.room_join,
+                            body = stringResource(R.string.room_join_confirm, code),
+                            onConfirm = {
+                                viewModel.clearPendingCode()
+                                room.join(code)
+                            },
+                            onDismiss = viewModel::clearPendingCode,
+                        )
+                    }
+                }
             }
+        }
+    }
+
+    // A join link opens the trip screen once the profile is ready.
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val route = backStackEntry?.destination?.route
+    LaunchedEffect(state.pendingCode, state.profile, route) {
+        if (state.pendingCode != null && state.profile is ProfileState.Ready && route == Routes.HOME) {
+            navController.navigate(Routes.ROOM) { launchSingleTop = true }
         }
     }
 

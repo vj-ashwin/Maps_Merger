@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -12,6 +13,14 @@ if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
 
+// The join link lives on the project's free Firebase Hosting domain. It is read from
+// google-services.json so that no project ID is committed.
+val joinHost: String = file("google-services.json").takeIf { it.exists() }?.let {
+    val json = JsonSlurper().parse(it) as Map<*, *>
+    val project = json["project_info"] as Map<*, *>
+    "${project["project_id"]}.web.app"
+}.orEmpty()
+
 android {
     namespace = "com.vjashwin.tripsync"
     compileSdk = 36
@@ -22,6 +31,9 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+
+        buildConfigField("String", "JOIN_HOST", "\"$joinHost\"")
+        manifestPlaceholders["joinHost"] = joinHost.ifEmpty { "unconfigured.invalid" }
 
         vectorDrawables {
             useSupportLibrary = true
@@ -45,6 +57,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {
@@ -85,6 +98,7 @@ dependencies {
 
     implementation(libs.play.services.location)
     implementation(libs.maplibre)
+    implementation(libs.zxing.core)
     implementation(libs.kotlinx.coroutines.play.services)
 
     testImplementation(libs.junit)

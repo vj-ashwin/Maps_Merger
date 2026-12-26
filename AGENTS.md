@@ -35,7 +35,7 @@ Before writing code, read:
 ## 3. Current state
 
 - Phases 0 and 1 are done; the user tested Phase 1 on a phone and approved it.
-- Phase 2 (rooms) is done; the user tested and approved it.
+- Phases 2 (rooms) and 2A (easier rooms) are done; the user tested and approved them.
 - `app/google-services.json` is supplied by the user, is git-ignored, and is **not** committed.
   The `com.google.gms.google-services` plugin is applied only when that file exists.
 - The Android SDK path is set in the git-ignored `local.properties`.

@@ -6,28 +6,89 @@ import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ServerValue
 import com.google.firebase.database.ValueEventListener
+import com.vjashwin.tripsync.data.model.RecentTrip
 import com.vjashwin.tripsync.data.model.Room
 import com.vjashwin.tripsync.data.model.RoomMember
 import com.vjashwin.tripsync.data.model.UserProfile
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
+import org.json.JSONArray
+import org.json.JSONObject
 
-class RoomRepository(context: Context, private val database: FirebaseDatabase) {
+class RoomRepository(
+    context: Context,
+    private val database: FirebaseDatabase,
+    val codes: RoomCodes,
+) {
 
-    // The room this phone is in. Kept locally so the database layout stays as planned.
     private val prefs = context.getSharedPreferences("rooms", Context.MODE_PRIVATE)
 
+    /** The active trip on this phone. */
     fun savedCode(uid: String): String? = prefs.getString(uid, null)
 
-    fun forget(uid: String) {
+    /** Closes the active trip without leaving it. */
+    fun deactivate(uid: String) {
         prefs.edit().remove(uid).apply()
     }
 
-    private fun remember(uid: String, code: String) {
+    fun recents(uid: String): List<RecentTrip> {
+        val stored = prefs.getString(recentKey(uid), null) ?: return emptyList()
+        val array = JSONArray(stored)
+        return List(array.length()) { index ->
+            val item = array.getJSONObject(index)
+            RecentTrip(item.getString("code"), item.getString("name"), item.getLong("lastOpened"))
+        }
+    }
+
+    /** Makes this the active trip and puts it at the top of the recent list. */
+    fun remember(uid: String, code: String, name: String) {
+        val trip = RecentTrip(code, name, System.currentTimeMillis())
+        val before = recents(uid)
+        val after = RecentTrip.merge(listOf(trip), before)
         prefs.edit().putString(uid, code).apply()
+        saveRecents(uid, after)
+
+        // Not awaited: the phone's copy is enough until the write reaches the server.
+        val remote = database.getReference("userRooms/$uid")
+        remote.child(code).setValue(trip.toValue())
+        before.filter { old -> after.none { it.code == old.code } }
+            .forEach { remote.child(it.code).removeValue() }
+    }
+
+    fun removeRecent(uid: String, code: String) {
+        if (savedCode(uid) == code) deactivate(uid)
+        saveRecents(uid, recents(uid).filterNot { it.code == code })
+        database.getReference("userRooms/$uid/$code").removeValue()
+    }
+
+    /** Merges the server's list into the phone's and drops trips that have ended. */
+    suspend fun syncRecents(uid: String): List<RecentTrip> {
+        val remote = withTimeout(TIMEOUT_MS) {
+            database.getReference("userRooms/$uid").get().await()
+        }.children.mapNotNull { it.toRecent() }
+
+        val ended = RecentTrip.merge(recents(uid), remote).map { it.code }.filter { code ->
+            try {
+                !exists(code)
+            } catch (e: TimeoutCancellationException) {
+                false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+        }
+        ended.forEach { removeRecent(uid, it) }
+
+        // Read the local list again: it may have changed while waiting.
+        val merged = RecentTrip.merge(recents(uid), remote.filterNot { it.code in ended })
+        saveRecents(uid, merged)
+        return merged
     }
 
     /** False once the owner has ended the trip, or if the code never existed. */
@@ -36,8 +97,8 @@ class RoomRepository(context: Context, private val database: FirebaseDatabase) {
     }
 
     suspend fun create(roomName: String, owner: UserProfile): String = withTimeout(TIMEOUT_MS) {
-        var code = RoomCodes.generate()
-        while (exists(code)) code = RoomCodes.generate()
+        var code = codes.generate()
+        while (exists(code)) code = codes.generate()
 
         database.reference.updateChildren(
             mapOf(
@@ -51,11 +112,11 @@ class RoomRepository(context: Context, private val database: FirebaseDatabase) {
                 "joinCodes/$code" to mapOf("name" to roomName, "status" to STATUS_ACTIVE),
             ),
         ).await()
-        remember(owner.uid, code)
+        remember(owner.uid, code, roomName)
         code
     }
 
-    /** Returns false when there is no active trip with this code. */
+    /** Also used to reopen a recent trip. Returns false when no active trip has this code. */
     suspend fun join(code: String, user: UserProfile): Boolean = withTimeout(TIMEOUT_MS) {
         // Non-members can read only this small node, not the room itself.
         val entry = database.getReference("joinCodes/$code").get().await()
@@ -63,10 +124,22 @@ class RoomRepository(context: Context, private val database: FirebaseDatabase) {
             return@withTimeout false
         }
         val member = database.getReference("rooms/$code/members/${user.uid}")
+        val current = member.get().await()
         // Rejoining must not reset joinedAt.
-        if (!member.get().await().exists()) member.setValue(memberValue(user)).await()
-        remember(user.uid, code)
+        if (!current.exists()) {
+            member.setValue(memberValue(user)).await()
+        } else if (current.child("name").getValue(String::class.java) != user.name) {
+            member.child("name").setValue(user.name).await()
+        }
+        remember(user.uid, code, entry.child("name").getValue(String::class.java).orEmpty())
         true
+    }
+
+    suspend fun updateMemberName(code: String, uid: String, name: String) {
+        withTimeout(TIMEOUT_MS) {
+            val member = database.getReference("rooms/$code/members/$uid")
+            if (member.get().await().exists()) member.child("name").setValue(name).await()
+        }
     }
 
     suspend fun leave(code: String, uid: String) {
@@ -78,7 +151,7 @@ class RoomRepository(context: Context, private val database: FirebaseDatabase) {
                 ).await()
             }
         }
-        forget(uid)
+        removeRecent(uid, code)
     }
 
     /** Owner only: removes the room, its join code and all its locations together. */
@@ -90,7 +163,7 @@ class RoomRepository(context: Context, private val database: FirebaseDatabase) {
                 ).await()
             }
         }
-        forget(ownerUid)
+        removeRecent(ownerUid, code)
     }
 
     /** Emits null if the room is gone. Fails if the database refuses access. */
@@ -107,6 +180,31 @@ class RoomRepository(context: Context, private val database: FirebaseDatabase) {
         }
         ref.addValueEventListener(listener)
         awaitClose { ref.removeEventListener(listener) }
+    }
+
+    /** One read from the server, for pull to refresh. */
+    suspend fun fetch(code: String): Room? = withTimeout(TIMEOUT_MS) {
+        database.getReference("rooms/$code").get().await().toRoom(code)
+    }
+
+    private fun recentKey(uid: String) = "recent_$uid"
+
+    private fun saveRecents(uid: String, trips: List<RecentTrip>) {
+        val array = JSONArray()
+        trips.forEach {
+            array.put(JSONObject(it.toValue()).put("code", it.code))
+        }
+        prefs.edit().putString(recentKey(uid), array.toString()).apply()
+    }
+
+    private fun RecentTrip.toValue() = mapOf("name" to name, "lastOpened" to lastOpened)
+
+    private fun DataSnapshot.toRecent(): RecentTrip? {
+        return RecentTrip(
+            code = key ?: return null,
+            name = child("name").getValue(String::class.java) ?: return null,
+            lastOpened = child("lastOpened").getValue(Long::class.java) ?: 0L,
+        )
     }
 
     private fun memberValue(user: UserProfile) = mapOf(

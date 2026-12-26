@@ -37,6 +37,9 @@ data class SessionUiState(
     val signingIn: Boolean = false,
     @StringRes val signInError: Int? = null,
     val profile: ProfileState = ProfileState.Loading,
+    @StringRes val nameError: Int? = null,
+    /** Code from a join link, waiting for the user to confirm. */
+    val pendingCode: String? = null,
 )
 
 class SessionViewModel(private val backend: Backend) : ViewModel() {
@@ -120,12 +123,47 @@ class SessionViewModel(private val backend: Backend) : ViewModel() {
         }
     }
 
+    fun rename(input: String) {
+        val ready = backend as? Backend.Ready ?: return
+        val profile = (_state.value.profile as? ProfileState.Ready)?.profile ?: return
+        val name = input.trim().take(MAX_NAME_LENGTH)
+        if (name.isEmpty() || name == profile.name) return
+        _state.update { it.copy(nameError = null) }
+
+        viewModelScope.launch {
+            try {
+                ready.profiles.rename(profile.uid, name)
+                _state.update { it.copy(profile = ProfileState.Ready(profile.copy(name = name))) }
+                ready.rooms.savedCode(profile.uid)?.let {
+                    ready.rooms.updateMemberName(it, profile.uid, name)
+                }
+            } catch (e: TimeoutCancellationException) {
+                _state.update { it.copy(nameError = R.string.name_failed) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Renaming failed: ${e.javaClass.simpleName}")
+                _state.update { it.copy(nameError = R.string.name_failed) }
+            }
+        }
+    }
+
+    fun openLink(code: String) {
+        _state.update { it.copy(pendingCode = code.take(MAX_CODE_LENGTH)) }
+    }
+
+    fun clearPendingCode() {
+        _state.update { it.copy(pendingCode = null) }
+    }
+
     fun retryProfile() {
         profileAttempt.update { it + 1 }
     }
 
     companion object {
         private const val TAG = "SessionViewModel"
+        private const val MAX_NAME_LENGTH = 30
+        private const val MAX_CODE_LENGTH = 40
 
         fun factory(backend: Backend): ViewModelProvider.Factory = viewModelFactory {
             initializer { SessionViewModel(backend) }

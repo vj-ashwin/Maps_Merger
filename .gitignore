@@ -30,5 +30,9 @@ apikeys.md
 .env.*
 !.env.example
 
+# Firebase CLI cache
+.firebase/
+.firebaserc
+
 # Logs
 *.log

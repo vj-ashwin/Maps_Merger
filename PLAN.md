@@ -160,7 +160,10 @@ Starts after Phase 2 is approved and committed. Built in this order:
 7. **QR code** of the join link, shown in the app and scanned with the phone's normal camera. Uses ZXing `core` to draw it; no scanner or camera permission in the app.
 8. **Pull down to refresh** on the trip screen, which fetches the current data from the server.
 
-When Phase 3 is built, location is shared with the active trip only.
+9. **Screen flow:** Home (name, "Trip room") -> trip list, with a separate "Create trip" button and join by code -> create screen or the trip room. Creating a trip opens it. Back goes from the room or create screen to the list, then to Home. This replaces the "Switch trip" button.
+10. **Refresh fix:** pull to refresh always finishes and says when the data is up to date.
+
+When Phase 3 is built, location is shared with the active trip only (the last one opened).
 
 **Phase 3: Live map**
 Foreground location service, MapLibre map with OpenFreeMap tiles, runtime permission flow (foreground, then background, then notifications), live pins with name/colour/"last seen", camera that fits everyone.
@@ -244,4 +247,4 @@ Every improvement requested by the user is recorded here and in its phase in sec
 
 | Phase | Improvement | Status |
 |---|---|---|
-| 2A | Paste button, editable name, recent trips, word codes, share button, tap-to-join link, QR code, pull to refresh | Planned |
+| 2A | Paste button, editable name, recent trips, word codes, share button, tap-to-join link, QR code, pull to refresh, screen flow, refresh fix | Done |
