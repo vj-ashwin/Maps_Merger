@@ -19,14 +19,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,10 +46,15 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
 import com.vjashwin.tripsync.R
 import com.vjashwin.tripsync.data.model.MemberLocation
+import com.vjashwin.tripsync.map.DownloadState
 import com.vjashwin.tripsync.map.MapPin
+import com.vjashwin.tripsync.map.OfflineAreas
 import com.vjashwin.tripsync.map.TripMap
+import com.vjashwin.tripsync.map.TripMapState
 import com.vjashwin.tripsync.ui.MapContent
 import com.vjashwin.tripsync.ui.components.SharingPermissionFlow
+import com.vjashwin.tripsync.ui.components.SmsLocationDialog
+import com.vjashwin.tripsync.ui.components.openInMaps
 import com.vjashwin.tripsync.util.TrackingThresholds
 import kotlinx.coroutines.delay
 
@@ -56,7 +64,10 @@ private const val CLOCK_TICK_MS = 15_000L
 fun MapScreen(
     content: MapContent,
     uid: String,
+    online: Boolean,
     sharingHere: Boolean,
+    /** Name of another trip that is receiving the location, if any. */
+    sharingElsewhere: String?,
     onStartSharing: () -> Boolean,
     onStopSharing: () -> Unit,
     onRetry: () -> Unit,
@@ -67,6 +78,7 @@ fun MapScreen(
             CircularProgressIndicator()
             Spacer(Modifier.height(16.dp))
             Text(stringResource(R.string.map_loading))
+            TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
         }
 
         MapContent.Failed -> Centered {
@@ -76,8 +88,16 @@ fun MapScreen(
             TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
         }
 
-        is MapContent.Ready ->
-            LiveMap(content, uid, sharingHere, onStartSharing, onStopSharing, onBack)
+        is MapContent.Ready -> LiveMap(
+            content,
+            uid,
+            online,
+            sharingHere,
+            sharingElsewhere,
+            onStartSharing,
+            onStopSharing,
+            onBack,
+        )
     }
 }
 
@@ -98,14 +118,20 @@ private fun Centered(content: @Composable () -> Unit) {
 private fun LiveMap(
     content: MapContent.Ready,
     uid: String,
+    online: Boolean,
     sharingHere: Boolean,
+    sharingElsewhere: String?,
     onStartSharing: () -> Boolean,
     onStopSharing: () -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val mapState = remember { TripMapState() }
+    var satellite by rememberSaveable { mutableStateOf(false) }
     var askingPermission by rememberSaveable { mutableStateOf(false) }
     var startFailed by rememberSaveable { mutableStateOf(false) }
+    var sendingSms by rememberSaveable { mutableStateOf(false) }
+    var saving by rememberSaveable { mutableStateOf(false) }
     var fitRequest by remember { mutableIntStateOf(0) }
     // Keeps "last seen" moving while nothing new arrives.
     val now by produceState(System.currentTimeMillis(), content) {
@@ -129,13 +155,48 @@ private fun LiveMap(
     }
 
     Column(Modifier.fillMaxSize()) {
-        TripMap(
-            pins = pins,
-            fitRequest = fitRequest,
-            modifier = Modifier
+        if (!online) {
+            val newest = content.locations.filterKeys { it != uid }.values.maxOfOrNull { it.ts }
+            Text(
+                text = if (newest == null) {
+                    stringResource(R.string.no_signal)
+                } else {
+                    stringResource(
+                        R.string.no_signal_positions,
+                        ((now - newest) / 60_000).coerceAtLeast(0).toInt(),
+                    )
+                },
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.errorContainer)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+        Box(
+            Modifier
                 .fillMaxWidth()
                 .weight(1f),
-        )
+        ) {
+            TripMap(
+                pins = pins,
+                fitRequest = fitRequest,
+                satellite = satellite,
+                state = mapState,
+                modifier = Modifier.fillMaxSize(),
+            )
+            FilterChip(
+                selected = satellite,
+                onClick = { satellite = !satellite },
+                label = { Text(stringResource(R.string.satellite)) },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp),
+            )
+        }
         Column(
             Modifier
                 .fillMaxWidth()
@@ -149,6 +210,12 @@ private fun LiveMap(
                         startFailed = false
                         if (on) askingPermission = true else onStopSharing()
                     },
+                )
+            }
+            if (sharingElsewhere != null) {
+                Text(
+                    text = stringResource(R.string.sharing_elsewhere, sharingElsewhere),
+                    style = MaterialTheme.typography.bodySmall,
                 )
             }
             if (startFailed) {
@@ -165,7 +232,7 @@ private fun LiveMap(
                 content.room.members.forEach { member ->
                     val position = content.locations[member.uid]
                     Row(
-                        modifier = Modifier.padding(vertical = 4.dp),
+                        modifier = Modifier.heightIn(min = 40.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
@@ -190,14 +257,31 @@ private fun LiveMap(
                             },
                             style = MaterialTheme.typography.bodySmall,
                         )
+                        if (position != null && member.uid != uid) {
+                            TextButton(
+                                onClick = {
+                                    openInMaps(context, position.lat, position.lng, member.name)
+                                },
+                            ) {
+                                Text(stringResource(R.string.google_maps))
+                            }
+                        }
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
-                OutlinedButton(onClick = { fitRequest++ }, enabled = pins.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                TextButton(onClick = { fitRequest++ }, enabled = pins.isNotEmpty()) {
                     Text(stringResource(R.string.map_fit))
                 }
+                TextButton(onClick = { saving = true }) {
+                    Text(stringResource(R.string.offline_button))
+                }
+                TextButton(onClick = { sendingSms = true }) {
+                    Text(stringResource(R.string.sms_button))
+                }
+            }
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
                 TextButton(
                     onClick = {
                         context.startActivity(
@@ -220,6 +304,66 @@ private fun LiveMap(
             onCancel = { askingPermission = false },
         )
     }
+    if (sendingSms) SmsLocationDialog(onClose = { sendingSms = false })
+    if (saving) {
+        OfflineDialog(mapState, onClose = { saving = false })
+    }
+}
+
+@Composable
+private fun OfflineDialog(mapState: TripMapState, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val download by OfflineAreas.state.collectAsState()
+    val running = download is DownloadState.Running
+    fun close() {
+        OfflineAreas.dismiss()
+        onClose()
+    }
+
+    AlertDialog(
+        onDismissRequest = ::close,
+        title = { Text(stringResource(R.string.offline_title)) },
+        text = {
+            Column {
+                Text(
+                    when (val state = download) {
+                        DownloadState.Idle -> stringResource(R.string.offline_body)
+                        is DownloadState.Running -> stringResource(
+                            if (state.waiting) R.string.offline_waiting
+                            else R.string.offline_running,
+                            state.percent,
+                        )
+                        is DownloadState.Done ->
+                            stringResource(R.string.offline_done, state.megabytes)
+                        DownloadState.TooLarge -> stringResource(R.string.offline_too_large)
+                        DownloadState.Failed -> stringResource(R.string.offline_failed)
+                        DownloadState.Deleted -> stringResource(R.string.offline_deleted)
+                    },
+                )
+                if (!running) {
+                    TextButton(onClick = { OfflineAreas.deleteAll(context) }) {
+                        Text(stringResource(R.string.offline_delete))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (running) {
+                TextButton(onClick = OfflineAreas::cancel) {
+                    Text(stringResource(R.string.offline_stop))
+                }
+            } else {
+                TextButton(
+                    onClick = {
+                        mapState.visibleArea()?.let { OfflineAreas.download(context, it) }
+                    },
+                ) {
+                    Text(stringResource(R.string.offline_save))
+                }
+            }
+        },
+        dismissButton = { TextButton(onClick = ::close) { Text(stringResource(R.string.close)) } },
+    )
 }
 
 private fun lastSeen(context: Context, location: MemberLocation, now: Long): String {

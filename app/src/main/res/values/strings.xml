@@ -94,4 +94,35 @@
     <string name="battery_button">Battery help</string>
     <string name="gps_off_title">Location is off</string>
     <string name="gps_off_body">Turn on location on this phone to share it.</string>
+    <string name="sharing_with">Sharing your location with %1$s</string>
+    <string name="stop">Stop</string>
+    <string name="trip_sharing_here">%1$s · sharing your location</string>
+    <string name="not_sharing_here">Your location is not shared with this trip.</string>
+    <string name="sharing_elsewhere">You are sharing with %1$s. Turning this on moves sharing here.</string>
+    <string name="no_signal">No signal. Positions may be old.</string>
+    <string name="no_signal_positions">No signal, showing positions from %1$d min ago.</string>
+    <string name="satellite">Satellite</string>
+    <string name="satellite_attribution">EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)</string>
+    <string name="google_maps">Maps</string>
+    <string name="no_map_app">No map app found.</string>
+    <string name="offline_button">Offline map</string>
+    <string name="offline_title">Save this area</string>
+    <string name="offline_body">Saves the normal map for the area on screen, up to 50 MB. Use Wi-Fi or good signal. Save long routes in several parts. Satellite view is not saved.</string>
+    <string name="offline_save">Save area</string>
+    <string name="offline_running">Saving: %1$d%%. Keep the app open.</string>
+    <string name="offline_waiting">Waiting for signal: %1$d%%.</string>
+    <string name="offline_stop">Stop saving</string>
+    <string name="offline_done">Saved (%1$d MB).</string>
+    <string name="offline_too_large">This area is too large. Zoom in and save it in parts.</string>
+    <string name="offline_failed">Could not save the area. Check your connection and try again.</string>
+    <string name="offline_deleted">Saved areas deleted.</string>
+    <string name="offline_delete">Delete saved areas</string>
+    <string name="sms_button">Send SMS</string>
+    <string name="sms_title">Send my location by SMS</string>
+    <string name="sms_finding">Finding your location…</string>
+    <string name="sms_needs_location">Location access is needed to put your position in the message.</string>
+    <string name="sms_no_location">Could not find your location. Check that location is on and try again.</string>
+    <string name="sms_no_app">No SMS app found.</string>
+    <string name="sms_open">Open SMS app</string>
+    <string name="sms_body">I am here: https://maps.google.com/?q=%1$s (at %2$s)</string>
 </resources>

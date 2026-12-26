@@ -24,6 +24,7 @@ no server, and no Play Store fee. The APK is shared directly.
 | Phase 2 — rooms | Complete: tested and approved |
 | Phase 2A — easier rooms | Complete: tested and approved |
 | Phase 3 — live map | Complete: tested and approved |
+| Phases 3A to 3C — sharing status, weak signal, satellite | Complete: tested and approved |
 | Android SDK | Installed; path set in the git-ignored `local.properties` |
 | Firebase project / `google-services.json` | Per machine, user-owned (not committed) |
 | Build verification | `assembleDebug` passes |

@@ -14,7 +14,13 @@ import kotlinx.coroutines.flow.callbackFlow
 /** Writes are not awaited: offline persistence sends them when the signal returns. */
 class LocationRepository(private val database: FirebaseDatabase) {
 
-    fun write(code: String, uid: String, location: MemberLocation) {
+    private var sender: LatestOnly<MemberLocation>? = null
+
+    fun write(location: MemberLocation) {
+        sender?.offer(location)
+    }
+
+    private fun send(code: String, uid: String, location: MemberLocation, done: () -> Unit) {
         database.getReference("locations/$code/$uid")
             .setValue(
                 mapOf(
@@ -27,19 +33,34 @@ class LocationRepository(private val database: FirebaseDatabase) {
                     "ts" to location.ts,
                 ),
             )
-            .addOnFailureListener {
-                Log.w(TAG, "Location write refused: ${it.javaClass.simpleName}")
+            .addOnCompleteListener { task ->
+                task.exception?.let {
+                    Log.w(TAG, "Location write refused: ${it.javaClass.simpleName}")
+                }
+                done()
             }
     }
 
     fun startSharing(code: String, uid: String) {
+        sender?.close()
+        sender = LatestOnly { location, done -> send(code, uid, location, done) }
+        keepCached(code, true)
         sharingFlag(code, uid).setValue(true)
     }
 
     /** Also removes the last position: it is visible only while sharing is on. */
     fun stopSharing(code: String, uid: String) {
+        sender?.close()
+        sender = null
+        keepCached(code, false)
         sharingFlag(code, uid).setValue(false)
         database.getReference("locations/$code/$uid").removeValue()
+    }
+
+    /** Keeps the trip and friends' last positions on the phone for when the signal drops. */
+    fun keepCached(code: String, keep: Boolean) {
+        database.getReference("rooms/$code").keepSynced(keep)
+        database.getReference("locations/$code").keepSynced(keep)
     }
 
     fun observe(code: String): Flow<Map<String, MemberLocation>> =

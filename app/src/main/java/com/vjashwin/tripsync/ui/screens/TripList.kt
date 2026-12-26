@@ -33,6 +33,7 @@ private const val MAX_CODE_INPUT = 40
 @Composable
 fun TripList(
     trips: List<RecentTrip>,
+    sharingCode: String?,
     busy: Boolean,
     parseCode: (String) -> String?,
     onOpen: (String) -> Unit,
@@ -57,7 +58,14 @@ fun TripList(
             enabled = !busy,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(trip.name.ifBlank { trip.code })
+            val name = trip.name.ifBlank { trip.code }
+            Text(
+                if (trip.code == sharingCode) {
+                    stringResource(R.string.trip_sharing_here, name)
+                } else {
+                    name
+                },
+            )
         }
     }
     Spacer(Modifier.height(16.dp))

@@ -26,6 +26,7 @@ signing.properties
 
 # Secrets / environment files
 apikeys.md
+/app/api.md
 .env
 .env.*
 !.env.example

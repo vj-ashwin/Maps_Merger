@@ -47,7 +47,7 @@ Before writing code, read:
 - The current database rules (Phase 2) are in `README.md`. The phone remembers its room code
   locally.
 - `apikeys.md` is the user's private file: never open or commit it.
-- Next: Phases 3A, 3B, 3C (`PLAN.md` section 5), one at a time, then Phase 4.
+- Phases 3A, 3B and 3C are done; the user tested and approved them. Next on `main`: Phase 4.
 
 ## 4. Non-negotiable constraints
 
@@ -232,6 +232,9 @@ A phase is complete only when all are true:
 | 2 | Rooms, 6-character codes, members, end trip, rules | Two accounts share one room; rules deny outsiders |
 | 2A | Paste, editable name, recent trips, word codes, share, join link, QR | Join by paste, link and QR on two phones; name and recent trips survive reinstall |
 | 3 | Live map, foreground location, permission flow | Pin updates with the screen locked |
+| 3A | Sharing status and Stop button | Status correct while browsing other trips |
+| 3B | Offline area, latest-position uploads, offline status, SMS | Map and positions usable in airplane mode |
+| 3C | Satellite switch, open in Google Maps | Both views work |
 | 4 | Shared destination, search, navigation intent | Destination syncs; Google Maps opens |
 | 5 | Regroup, far-behind, stale-position, SOS, arrived | Alerts arrive with the screen locked |
 | 6 | Chat and push-to-talk clips | Voice records, plays, and expires on both phones |
@@ -254,6 +257,10 @@ Escalate to the user before:
 
 Already approved for Phase 2A: the `/userRooms` node, word codes, Firebase Hosting (static join
 page only) and ZXing `core`.
+
+Already approved for Phases 3B and 3C: OpenFreeMap offline downloads within its limits, SMS through
+the phone's SMS app (never `SEND_SMS`), and EOX Sentinel-2 satellite tiles. Google Maps inside the
+app was dropped: no API key or billing.
 
 ## 15. Manual steps owned by the user
 

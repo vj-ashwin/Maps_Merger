@@ -171,7 +171,26 @@ Pull to refresh without an internet connection says "No internet connection". "U
 **Phase 3: Live map**
 Foreground location service, MapLibre map with OpenFreeMap tiles, runtime permission flow (foreground, then background, then notifications), live pins with name/colour/"last seen", camera that fits everyone.
 
+**Phase 3A: Sharing status**
+- The trip list marks the trip that is receiving your location.
+- The list and the trip screen show "Sharing with <trip> · Stop".
+- Opening or browsing another trip no longer stops sharing. Sharing moves only when it is turned on in another trip (replaces "the last one opened").
+
+**Phase 3B: Weak internet**
+1. Download the trip area for offline use, started by the user. Each download stays within OpenFreeMap's limits: 3,000 tiles, 50 MB, 4 parallel requests, app-specific User-Agent.
+2. Send only the latest position after signal returns, not every queued one.
+3. Keep friends' last positions visible offline, with their age.
+4. Show offline status, such as "No signal, showing positions from 12 min ago". The map screen never loads endlessly.
+5. "Send my location by SMS" opens the SMS app with coordinates filled in. The user presses send every time. No SMS permission and no automatic sending.
+
+**Phase 3C: Satellite view**
+- Map / Satellite switch. Satellite uses EOX Sentinel-2 cloudless (no key; about 10 m per pixel; non-commercial licence; attribution shown). The normal map stays the default and is the one downloaded for offline use. Esri imagery is left out because its terms expect an account and key.
+- "Open in Google Maps" for a friend's position, using an intent.
+
+**Google Maps inside the app: not doing.** No Google Maps API key, card or billing.
+
 **Phase 4: Destination + navigation**
+Improvement (replaces "anyone can set it" for the destination): only the trip owner selects or changes the destination, by long-pressing the map or searching a place name. Everyone sees it, and an "Open in Google Maps" button opens the current destination in the phone's Google Maps app through an intent, with no API key. If the owner changes it, the next tap opens the new one; a route already open in Google Maps does not change by itself. Database rules let only the owner write it.
 Set destination by long-press on the map or by searching a place name (Nominatim, submit-to-search, 1 request/second max, identifying User-Agent; Android `Geocoder` as fallback). Show distance/ETA as straight-line distance to start. "Navigate" button opens Google Maps.
 
 **Phase 5: Safety and sync**
@@ -252,3 +271,7 @@ Every improvement requested by the user is recorded here and in its phase in sec
 |---|---|---|
 | 2A | Paste button, editable name, recent trips, word codes, share button, tap-to-join link, QR code, pull to refresh, screen flow, refresh fix | Done |
 | 2AA | Offline message on pull to refresh | Done |
+| 3A | Sharing status and Stop on list and trip screens; browsing keeps sharing on | Done |
+| 3B | Offline area download, latest position only, cached positions, offline status, SMS by hand | Done |
+| 3C | Satellite switch, "Open in Google Maps" | Done |
+| 4 | Only the owner sets the destination; everyone opens it in Google Maps | Planned |

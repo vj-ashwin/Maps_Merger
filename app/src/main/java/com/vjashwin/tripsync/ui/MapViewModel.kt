@@ -13,6 +13,10 @@ import com.vjashwin.tripsync.data.rooms.RoomRepository
 import com.vjashwin.tripsync.service.LocationSharing
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +41,12 @@ class MapViewModel(
 
     val sharingCode: StateFlow<String?> = sharing.code
 
+    val online: StateFlow<Boolean> =
+        rooms.online.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), true)
+
+    fun tripName(tripCode: String): String =
+        rooms.recents(uid).firstOrNull { it.code == tripCode }?.name ?: tripCode
+
     private var observer: Job? = null
 
     init {
@@ -47,13 +57,24 @@ class MapViewModel(
         observer?.cancel()
         _content.value = MapContent.Loading
         observer = viewModelScope.launch {
+            // Offline with nothing cached, the listeners stay silent.
+            val timeout = launch {
+                delay(LOAD_TIMEOUT_MS)
+                _content.value = MapContent.Failed
+            }
             try {
-                combine(rooms.observe(code), locations.observe(code)) { room, positions ->
-                    if (room == null) MapContent.Failed else MapContent.Ready(room, positions)
-                }.collect { _content.value = it }
+                // Positions start empty, so a cached trip shows even without cached positions.
+                val positions = locations.observe(code).onStart { emit(emptyMap()) }
+                combine(rooms.observe(code), positions) { room, current ->
+                    if (room == null) MapContent.Failed else MapContent.Ready(room, current)
+                }.collect {
+                    timeout.cancel()
+                    _content.value = it
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                timeout.cancel()
                 Log.w(TAG, "Reading the map data failed: ${e.javaClass.simpleName}")
                 _content.value = MapContent.Failed
             }
@@ -66,6 +87,7 @@ class MapViewModel(
 
     companion object {
         private const val TAG = "MapViewModel"
+        private const val LOAD_TIMEOUT_MS = 15_000L
 
         fun factory(
             rooms: RoomRepository,

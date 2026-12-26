@@ -15,6 +15,9 @@ import com.vjashwin.tripsync.data.model.UserProfile
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
@@ -38,6 +41,13 @@ class RoomRepository(
     fun isOnline(): Boolean =
         connectivity.getNetworkCapabilities(connectivity.activeNetwork)
             ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+
+    val online: Flow<Boolean> = flow {
+        while (true) {
+            emit(isOnline())
+            delay(ONLINE_CHECK_MS)
+        }
+    }.distinctUntilChanged()
 
     /** The active trip on this phone. */
     fun savedCode(uid: String): String? = prefs.getString(uid, null)
@@ -247,6 +257,7 @@ class RoomRepository(
 
     private companion object {
         const val TIMEOUT_MS = 15_000L
+        const val ONLINE_CHECK_MS = 3_000L
         const val STATUS_ACTIVE = "active"
     }
 }

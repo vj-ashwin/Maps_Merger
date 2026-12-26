@@ -66,8 +66,11 @@ fun TripSyncNavHost(viewModel: SessionViewModel, modifier: Modifier = Modifier) 
                     factory = RoomViewModel.factory(backend.rooms, profile, backend.sharing),
                 )
                 val roomState by room.state.collectAsStateWithLifecycle()
+                val sharingCode by room.sharingCode.collectAsStateWithLifecycle()
                 RoomScreen(
                     state = roomState,
+                    sharingCode = sharingCode,
+                    onStopSharing = room::stopSharing,
                     uid = profile.uid,
                     parseCode = backend.rooms.codes::parse,
                     onCreate = room::create,
@@ -117,10 +120,13 @@ fun TripSyncNavHost(viewModel: SessionViewModel, modifier: Modifier = Modifier) 
                 )
                 val content by map.content.collectAsStateWithLifecycle()
                 val sharingCode by map.sharingCode.collectAsStateWithLifecycle()
+                val online by map.online.collectAsStateWithLifecycle()
                 MapScreen(
                     content = content,
                     uid = profile.uid,
+                    online = online,
                     sharingHere = sharingCode == code,
+                    sharingElsewhere = sharingCode?.takeIf { it != code }?.let(map::tripName),
                     onStartSharing = map::startSharing,
                     onStopSharing = map::stopSharing,
                     onRetry = map::load,

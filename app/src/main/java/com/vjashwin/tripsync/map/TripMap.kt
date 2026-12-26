@@ -44,11 +44,30 @@ import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 
-private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
+internal const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 
 // Plain paper background for when the real style cannot be loaded.
 private const val FALLBACK_STYLE =
     """{"version":8,"sources":{},"layers":[{"id":"bg","type":"background","paint":{"background-color":"#F3F0E8"}}]}"""
+
+// Sentinel-2 cloudless by EOX: no key, about 10 m per pixel, non-commercial licence.
+private const val SATELLITE_STYLE =
+    """{"version":8,"sources":{"eox":{"type":"raster","tiles":["https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg"],"tileSize":256,"maxzoom":14}},"layers":[{"id":"eox","type":"raster","source":"eox"}]}"""
+
+/** Lets the screen ask what the map is showing. */
+class TripMapState {
+    internal var map: MapLibreMap? = null
+
+    fun visibleArea(): MapArea? {
+        val bounds = map?.projection?.visibleRegion?.latLngBounds ?: return null
+        return MapArea(
+            north = bounds.latitudeNorth,
+            east = bounds.longitudeEast,
+            south = bounds.latitudeSouth,
+            west = bounds.longitudeWest,
+        )
+    }
+}
 
 data class MapPin(
     val id: String,
@@ -68,7 +87,13 @@ data class MapPin(
  * The camera fits all pins when the first ones arrive and whenever [fitRequest] changes.
  */
 @Composable
-fun TripMap(pins: List<MapPin>, fitRequest: Int, modifier: Modifier = Modifier) {
+fun TripMap(
+    pins: List<MapPin>,
+    fitRequest: Int,
+    satellite: Boolean,
+    state: TripMapState,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
@@ -103,8 +128,10 @@ fun TripMap(pins: List<MapPin>, fitRequest: Int, modifier: Modifier = Modifier) 
             ready.addOnCameraMoveListener { cameraMoves++ }
             ready.addOnCameraIdleListener { cameraMoves++ }
             map = ready
+            state.map = ready
         }
         onDispose {
+            state.map = null
             lifecycle.removeObserver(observer)
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) mapView.onPause()
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) mapView.onStop()
@@ -112,8 +139,14 @@ fun TripMap(pins: List<MapPin>, fitRequest: Int, modifier: Modifier = Modifier) 
         }
     }
 
-    LaunchedEffect(map, attempt) {
-        map?.setStyle(Style.Builder().fromUri(STYLE_URL))
+    LaunchedEffect(map, attempt, satellite) {
+        styleFailed = false
+        val style = if (satellite) {
+            Style.Builder().fromJson(SATELLITE_STYLE)
+        } else {
+            Style.Builder().fromUri(STYLE_URL)
+        }
+        map?.setStyle(style)
     }
 
     LaunchedEffect(map, fitRequest) {
@@ -169,7 +202,9 @@ fun TripMap(pins: List<MapPin>, fitRequest: Int, modifier: Modifier = Modifier) 
 
         // Required by the data and tile providers; do not remove.
         Text(
-            text = stringResource(R.string.map_attribution),
+            text = stringResource(
+                if (satellite) R.string.satellite_attribution else R.string.map_attribution,
+            ),
             style = MaterialTheme.typography.labelSmall,
             color = Color.Black,
             modifier = Modifier

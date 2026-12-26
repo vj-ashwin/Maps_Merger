@@ -49,6 +49,11 @@ class RoomViewModel(
     private val _state = MutableStateFlow(RoomUiState())
     val state: StateFlow<RoomUiState> = _state.asStateFlow()
 
+    /** The trip receiving this phone's location, whichever trip is on screen. */
+    val sharingCode: StateFlow<String?> = sharing.code
+
+    fun stopSharing() = sharing.stop()
+
     private var observer: Job? = null
     private var openCode: String? = null
 
@@ -86,8 +91,6 @@ class RoomViewModel(
     fun openTrip(code: String) {
         observer?.cancel()
         openCode = code
-        // Location goes only to the trip that was opened last.
-        sharing.stopUnless(code)
         _state.update { it.copy(content = RoomContent.Loading, message = null, upToDate = false) }
         observer = viewModelScope.launch {
             // The listener stays silent while offline with nothing cached.

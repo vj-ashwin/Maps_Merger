@@ -85,7 +85,7 @@ class LocationForegroundService : Service() {
         }
 
         stopUpdates()
-        if (!startUpdates(backend, session)) {
+        if (!startUpdates(backend)) {
             backend.sharing.stop()
             stopSelf()
             return START_NOT_STICKY
@@ -105,14 +105,14 @@ class LocationForegroundService : Service() {
 
     // Permission is checked by the screen; a revoked one is caught here.
     @SuppressLint("MissingPermission")
-    private fun startUpdates(backend: Backend.Ready, session: SharingSession): Boolean {
+    private fun startUpdates(backend: Backend.Ready): Boolean {
         val request = LocationRequest.Builder(
             Priority.PRIORITY_HIGH_ACCURACY,
             TrackingThresholds.REQUEST_INTERVAL_MS,
         ).build()
         val listener = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {
-                result.lastLocation?.let { publish(backend, session, it) }
+                result.lastLocation?.let { publish(backend, it) }
             }
         }
         return try {
@@ -134,7 +134,7 @@ class LocationForegroundService : Service() {
         lastWritten = null
     }
 
-    private fun publish(backend: Backend.Ready, session: SharingSession, location: Location) {
+    private fun publish(backend: Backend.Ready, location: Location) {
         val now = SystemClock.elapsedRealtime()
         val previous = lastWritten
         if (previous != null &&
@@ -148,8 +148,6 @@ class LocationForegroundService : Service() {
         val battery = getSystemService(BatteryManager::class.java)
             .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         backend.locations.write(
-            session.code,
-            session.uid,
             MemberLocation(
                 lat = location.latitude,
                 lng = location.longitude,
