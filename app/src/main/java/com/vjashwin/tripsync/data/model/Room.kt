@@ -5,6 +5,7 @@ data class Room(
     val name: String,
     val ownerUid: String,
     val members: List<RoomMember>,
+    val destination: Destination? = null,
 )
 
 data class RoomMember(

@@ -1,6 +1,11 @@
 package com.vjashwin.tripsync.map
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -78,6 +83,8 @@ data class MapPin(
     val color: String,
     val detail: String,
     val stale: Boolean,
+    /** The destination, drawn as a flag standing on the spot. */
+    val flag: Boolean = false,
 )
 
 /**
@@ -93,12 +100,13 @@ fun TripMap(
     satellite: Boolean,
     google: Boolean,
     state: TripMapState,
+    onLongPress: (lat: Double, lng: Double) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (google) {
-        GoogleTripMap(pins, fitRequest, satellite, modifier)
+        GoogleTripMap(pins, fitRequest, satellite, onLongPress, modifier)
     } else {
-        FreeTripMap(pins, fitRequest, satellite, state, modifier)
+        FreeTripMap(pins, fitRequest, satellite, state, onLongPress, modifier)
     }
 }
 
@@ -108,8 +116,10 @@ private fun FreeTripMap(
     fitRequest: Int,
     satellite: Boolean,
     state: TripMapState,
+    onLongPress: (lat: Double, lng: Double) -> Unit,
     modifier: Modifier,
 ) {
+    val longPress by rememberUpdatedState(onLongPress)
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
@@ -143,6 +153,10 @@ private fun FreeTripMap(
         mapView.getMapAsync { ready ->
             ready.addOnCameraMoveListener { cameraMoves++ }
             ready.addOnCameraIdleListener { cameraMoves++ }
+            ready.addOnMapLongClickListener {
+                longPress(it.latitude, it.longitude)
+                true
+            }
             map = ready
             state.map = ready
         }
@@ -194,7 +208,7 @@ private fun FreeTripMap(
                             val point = ready.projection.toScreenLocation(LatLng(pin.lat, pin.lng))
                             placeable.place(
                                 point.x.toInt() - placeable.width / 2,
-                                point.y.toInt() - 10.dp.roundToPx(),
+                                point.y.toInt() - pinAnchor(pin).roundToPx(),
                             )
                         }
                     },
@@ -244,24 +258,40 @@ private fun fit(map: MapLibreMap, pins: List<MapPin>, padding: Int) {
     map.animateCamera(update)
 }
 
+/** Distance from the top of a pin to the spot it marks. */
+internal fun pinAnchor(pin: MapPin) = if (pin.flag) 29.dp else 10.dp
+
 @Composable
 internal fun Pin(pin: MapPin, modifier: Modifier) {
     Column(
         modifier = modifier.alpha(if (pin.stale) 0.55f else 1f),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            Modifier
-                .size(20.dp)
-                .background(Color(pin.color.toColorInt()), CircleShape)
-                .border(2.dp, Color.White, CircleShape),
-        )
+        if (pin.flag) {
+            // Shifted right so that the pole, not the middle of the icon, is on the spot.
+            Image(
+                painter = painterResource(R.drawable.ic_flag),
+                contentDescription = null,
+                modifier = Modifier
+                    .offset(x = 9.dp)
+                    .size(32.dp),
+            )
+        } else {
+            Box(
+                Modifier
+                    .size(20.dp)
+                    .background(Color(pin.color.toColorInt()), CircleShape)
+                    .border(2.dp, Color.White, CircleShape),
+            )
+        }
         Text(
-            text = "${pin.name}\n${pin.detail}",
+            text = if (pin.detail.isEmpty()) pin.name else "${pin.name}\n${pin.detail}",
+            maxLines = 2,
             style = MaterialTheme.typography.labelSmall,
             textAlign = TextAlign.Center,
             color = Color.Black,
             modifier = Modifier
+                .widthIn(max = 160.dp)
                 .background(Color.White.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
                 .padding(horizontal = 4.dp),
         )

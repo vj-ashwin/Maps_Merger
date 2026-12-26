@@ -8,12 +8,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -34,8 +34,10 @@ internal fun GoogleTripMap(
     pins: List<MapPin>,
     fitRequest: Int,
     satellite: Boolean,
+    onLongPress: (lat: Double, lng: Double) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val longPress by rememberUpdatedState(onLongPress)
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var map by remember { mutableStateOf<GoogleMap?>(null) }
@@ -60,6 +62,7 @@ internal fun GoogleTripMap(
         mapView.getMapAsync { ready ->
             ready.setOnCameraMoveListener { cameraMoves++ }
             ready.setOnCameraIdleListener { cameraMoves++ }
+            ready.setOnMapLongClickListener { longPress(it.latitude, it.longitude) }
             map = ready
         }
         onDispose {
@@ -110,7 +113,7 @@ internal fun GoogleTripMap(
                             val point = ready.projection.toScreenLocation(LatLng(pin.lat, pin.lng))
                             placeable.place(
                                 point.x - placeable.width / 2,
-                                point.y - 10.dp.roundToPx(),
+                                point.y - pinAnchor(pin).roundToPx(),
                             )
                         }
                     },

@@ -126,4 +126,27 @@
     <string name="sms_no_app">No SMS app found.</string>
     <string name="sms_open">Open SMS app</string>
     <string name="sms_body">I am here: https://maps.google.com/?q=%1$s (at %2$s)</string>
+    <string name="destination_none">The owner has not set a destination yet.</string>
+    <string name="destination_none_owner">No destination yet. Long-press the map or search for a place.</string>
+    <string name="destination_from_you">%1$s from you, in a straight line</string>
+    <string name="destination_no_position">Turn on sharing to see how far it is.</string>
+    <string name="destination_open">Open in Google Maps</string>
+    <string name="destination_search">Search place</string>
+    <string name="destination_remove">Remove destination</string>
+    <string name="destination_remove_confirm">Remove the destination for everyone?</string>
+    <string name="destination_set">Set destination</string>
+    <string name="destination_default_name">Dropped pin</string>
+    <string name="destination_name_label">Name</string>
+    <string name="destination_label">Destination: %1$s</string>
+    <string name="destination_offline">No internet connection. The destination was not changed.</string>
+    <string name="destination_failed">Could not change the destination. Try again.</string>
+    <string name="destination_changed">New destination</string>
+    <string name="channel_destination">Destination changes</string>
+    <string name="search">Search</string>
+    <string name="search_label">Place name</string>
+    <string name="search_nothing">No places found.</string>
+    <string name="search_failed">Search is unavailable. Check your connection.</string>
+    <string name="search_attribution">Search data © OpenStreetMap contributors</string>
+    <string name="arrived">Arrived</string>
+    <string name="to_go">%1$s to go</string>
 </resources>

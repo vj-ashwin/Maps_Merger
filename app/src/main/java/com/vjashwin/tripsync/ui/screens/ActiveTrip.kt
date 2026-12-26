@@ -37,6 +37,7 @@ import com.vjashwin.tripsync.R
 import com.vjashwin.tripsync.data.model.Room
 import com.vjashwin.tripsync.data.model.RoomMember
 import com.vjashwin.tripsync.ui.components.QrCode
+import com.vjashwin.tripsync.ui.components.navigateTo
 
 @Composable
 fun ActiveTrip(
@@ -56,6 +57,21 @@ fun ActiveTrip(
         ?.let { "https://$it/join/${room.code}" }
 
     Text(text = room.name, style = MaterialTheme.typography.headlineSmall)
+    room.destination?.let { destination ->
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = stringResource(R.string.destination_label, destination.name),
+            textAlign = TextAlign.Center,
+        )
+        OutlinedButton(
+            onClick = {
+                navigateTo(context, destination.lat, destination.lng, destination.name)
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.destination_open))
+        }
+    }
     Spacer(Modifier.height(16.dp))
     Button(onClick = { onOpenMap(room.code) }, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.map_open))

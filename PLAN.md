@@ -194,6 +194,14 @@ An optional "Google map" switch on the map screen showing the same pins, with Go
 Improvement (replaces "anyone can set it" for the destination): only the trip owner selects or changes the destination, by long-pressing the map or searching a place name. Everyone sees it, and an "Open in Google Maps" button opens the current destination in the phone's Google Maps app through an intent, with no API key. If the owner changes it, the next tap opens the new one; a route already open in Google Maps does not change by itself. Database rules let only the owner write it.
 Set destination by long-press on the map or by searching a place name (Nominatim, submit-to-search, 1 request/second max, identifying User-Agent; Android `Geocoder` as fallback). Show distance/ETA as straight-line distance to start. "Navigate" button opens Google Maps.
 
+**Phase 4A: Find places with Google Maps, free**
+- "Find in Google Maps" opens the Google Maps app; the owner copies the coordinates and uses "Paste location" in TripSync, then names and saves the destination.
+- The phone's built-in `Geocoder` is tried first for search, with Nominatim as the fallback (reverses the earlier order).
+- No Places API and no key.
+
+**Phase 4B: UI improvements**
+Done with Claude Opus 5.6, before Phase 5. Scope to be agreed with the user first. Visual changes only: no new features or database changes.
+
 **Phase 5: Safety and sync**
 Regroup pin, "X is far from the group" alert (e.g. over 1 km from the nearest other member), "X hasn't updated in 5 min" alert, SOS button, "arrived" status when within 100 m of the destination.
 
@@ -276,4 +284,6 @@ Every improvement requested by the user is recorded here and in its phase in sec
 | 3B | Offline area download, latest position only, cached positions, offline status, SMS by hand | Done |
 | 3C | Satellite switch, "Open in Google Maps" | Done |
 | 3D | Optional Google map view | Done |
-| 4 | Only the owner sets the destination; everyone opens it in Google Maps | Planned |
+| 4 | Only the owner sets the destination; everyone opens it in Google Maps | Built, awaiting test |
+| 4A | Find in Google Maps and paste the location; phone search first | Planned |
+| 4B | UI improvements with Claude Opus 5.6 | Planned, scope open |

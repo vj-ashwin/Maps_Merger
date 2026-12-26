@@ -44,11 +44,11 @@ Before writing code, read:
   `gradle.properties`. These are compatibility settings; do not remove them without migrating.
 - Library versions are held to ones that support `compileSdk 36`. Newer AndroidX releases need
   SDK 37, so do not bump them without asking.
-- The current database rules (Phase 2) are in `README.md`. The phone remembers its room code
+- The current database rules are in `README.md`. The phone remembers its room code
   locally.
 - `apikeys.md` is the user's private file: never open or commit it.
-- Phases 3A, 3B and 3C are done; the user tested and approved them. Phase 3D (optional Google map) is approved and merged. Next:
-  Phase 4.
+- Phases 3A, 3B and 3C are done; the user tested and approved them. Phase 3D (optional Google map) is approved and merged. Phase 4 is
+  written and awaits the user's local test.
 
 ## 4. Non-negotiable constraints
 

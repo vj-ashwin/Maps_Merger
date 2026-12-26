@@ -12,6 +12,9 @@ object TrackingThresholds {
     /** Pins older than this are faded. */
     const val STALE_MS = 2 * 60_000L
 
+    /** A member this close to the destination has arrived. */
+    const val ARRIVED_METRES = 100.0
+
     /** A moved phone writes about every 10 s; a still one about every 60 s. */
     fun shouldWrite(elapsedMs: Long, movedMetres: Float): Boolean =
         elapsedMs >= STILL_WRITE_MS ||

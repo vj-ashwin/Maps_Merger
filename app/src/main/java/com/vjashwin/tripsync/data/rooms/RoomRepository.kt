@@ -8,6 +8,8 @@ import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ServerValue
 import com.google.firebase.database.ValueEventListener
+import com.vjashwin.tripsync.data.model.Destination
+import com.vjashwin.tripsync.data.model.Place
 import com.vjashwin.tripsync.data.model.RecentTrip
 import com.vjashwin.tripsync.data.model.Room
 import com.vjashwin.tripsync.data.model.RoomMember
@@ -187,6 +189,42 @@ class RoomRepository(
         removeRecent(ownerUid, code)
     }
 
+    /** The database rules let only the owner write it. */
+    suspend fun setDestination(code: String, uid: String, place: Place) {
+        withTimeout(TIMEOUT_MS) {
+            database.getReference("rooms/$code/destination").setValue(
+                mapOf(
+                    "lat" to place.lat,
+                    "lng" to place.lng,
+                    "name" to place.name,
+                    "setBy" to uid,
+                    "setAt" to ServerValue.TIMESTAMP,
+                ),
+            ).await()
+        }
+    }
+
+    suspend fun clearDestination(code: String) {
+        withTimeout(TIMEOUT_MS) {
+            database.getReference("rooms/$code/destination").removeValue().await()
+        }
+    }
+
+    fun observeDestination(code: String): Flow<Destination?> = callbackFlow {
+        val ref = database.getReference("rooms/$code/destination")
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                trySend(snapshot.toDestination())
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                close(error.toException())
+            }
+        }
+        ref.addValueEventListener(listener)
+        awaitClose { ref.removeEventListener(listener) }
+    }
+
     /** Emits null if the room is gone. Fails if the database refuses access. */
     fun observe(code: String): Flow<Room?> = callbackFlow {
         val ref = database.getReference("rooms/$code")
@@ -206,6 +244,17 @@ class RoomRepository(
     /** One read from the server, for pull to refresh. */
     suspend fun fetch(code: String): Room? = withTimeout(TIMEOUT_MS) {
         database.getReference("rooms/$code").get().await().toRoom(code)
+    }
+
+    private fun DataSnapshot.toDestination(): Destination? {
+        fun number(name: String) = child(name).value as? Number
+        return Destination(
+            lat = number("lat")?.toDouble() ?: return null,
+            lng = number("lng")?.toDouble() ?: return null,
+            name = child("name").getValue(String::class.java) ?: return null,
+            setBy = child("setBy").getValue(String::class.java).orEmpty(),
+            setAt = number("setAt")?.toLong() ?: 0L,
+        )
     }
 
     private fun recentKey(uid: String) = "recent_$uid"
@@ -242,6 +291,7 @@ class RoomRepository(
             name = child("name").getValue(String::class.java).orEmpty(),
             ownerUid = ownerUid,
             members = child("members").children.mapNotNull { it.toMember() }.sortedBy { it.joinedAt },
+            destination = child("destination").toDestination(),
         )
     }
 

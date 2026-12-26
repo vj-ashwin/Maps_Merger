@@ -41,6 +41,7 @@ class LocationForegroundService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var membership: Job? = null
+    private var destination: Job? = null
     private var client: FusedLocationProviderClient? = null
     private var callback: LocationCallback? = null
 
@@ -93,6 +94,7 @@ class LocationForegroundService : Service() {
         backend.sharing.onServiceRunning(session.code)
         backend.locations.startSharing(session.code, session.uid)
         watchMembership(backend, session)
+        watchDestination(backend, session)
         return START_STICKY
     }
 
@@ -131,6 +133,7 @@ class LocationForegroundService : Service() {
         callback?.let { client?.removeLocationUpdates(it) }
         callback = null
         membership?.cancel()
+        destination?.cancel()
         lastWritten = null
     }
 
@@ -176,6 +179,58 @@ class LocationForegroundService : Service() {
         }
     }
 
+    /** Tells this member when someone else changes where the trip is going. */
+    private fun watchDestination(backend: Backend.Ready, session: SharingSession) {
+        destination = scope.launch {
+            var first = true
+            var lastSetAt: Long? = null
+            try {
+                backend.rooms.observeDestination(session.code).collect { current ->
+                    if (!first && current != null && current.setAt != lastSetAt &&
+                        current.setBy != session.uid
+                    ) {
+                        notifyDestination(current.name)
+                    }
+                    first = false
+                    lastSetAt = current?.setAt
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Reading the destination failed: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    // Without notification permission Android simply does not show it.
+    @SuppressLint("MissingPermission")
+    private fun notifyDestination(name: String) {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(
+                DESTINATION_CHANNEL_ID,
+                getString(R.string.channel_destination),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ),
+        )
+        val open = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+        manager.notify(
+            DESTINATION_NOTIFICATION_ID,
+            NotificationCompat.Builder(this, DESTINATION_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_location)
+                .setContentTitle(getString(R.string.destination_changed))
+                .setContentText(name)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build(),
+        )
+    }
+
     private fun notification(): Notification {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(
@@ -210,6 +265,8 @@ class LocationForegroundService : Service() {
         const val TAG = "LocationService"
         const val CHANNEL_ID = "location_sharing"
         const val NOTIFICATION_ID = 1
+        const val DESTINATION_CHANNEL_ID = "destination"
+        const val DESTINATION_NOTIFICATION_ID = 2
         const val ACTION_STOP = "com.vjashwin.tripsync.STOP_SHARING"
     }
 }

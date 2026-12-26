@@ -11,6 +11,7 @@ import com.vjashwin.tripsync.data.auth.ProfileRepository
 import com.vjashwin.tripsync.data.location.LocationRepository
 import com.vjashwin.tripsync.data.rooms.RoomCodes
 import com.vjashwin.tripsync.data.rooms.RoomRepository
+import com.vjashwin.tripsync.search.PlaceSearch
 import com.vjashwin.tripsync.service.LocationSharing
 
 /** What is still missing from the Firebase setup. */
@@ -23,6 +24,7 @@ sealed interface Backend {
         val rooms: RoomRepository,
         val locations: LocationRepository,
         val sharing: LocationSharing,
+        val places: PlaceSearch,
     ) : Backend
     class NotConfigured(val problem: SetupProblem) : Backend
 }
@@ -58,6 +60,7 @@ class TripSyncApp : Application() {
 
         return Backend.Ready(
             locations = locations,
+            places = PlaceSearch(this),
             sharing = LocationSharing(this, locations),
             auth = AuthRepository(FirebaseAuth.getInstance(), getString(clientIdRes)),
             profiles = ProfileRepository(database),

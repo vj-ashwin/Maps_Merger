@@ -114,6 +114,7 @@ fun TripSyncNavHost(viewModel: SessionViewModel, modifier: Modifier = Modifier) 
                         backend.rooms,
                         backend.locations,
                         backend.sharing,
+                        backend.places,
                         code,
                         profile.uid,
                     ),
@@ -121,10 +122,16 @@ fun TripSyncNavHost(viewModel: SessionViewModel, modifier: Modifier = Modifier) 
                 val content by map.content.collectAsStateWithLifecycle()
                 val sharingCode by map.sharingCode.collectAsStateWithLifecycle()
                 val online by map.online.collectAsStateWithLifecycle()
+                val destinationState by map.destination.collectAsStateWithLifecycle()
                 MapScreen(
                     content = content,
                     uid = profile.uid,
                     online = online,
+                    destinationState = destinationState,
+                    onSearch = map::search,
+                    onClearSearch = map::clearSearch,
+                    onSetDestination = { map.setDestination(it) },
+                    onClearDestination = { map.clearDestination() },
                     sharingHere = sharingCode == code,
                     sharingElsewhere = sharingCode?.takeIf { it != code }?.let(map::tripName),
                     onStartSharing = map::startSharing,

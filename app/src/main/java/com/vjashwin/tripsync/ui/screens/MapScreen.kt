@@ -47,6 +47,9 @@ import androidx.core.graphics.toColorInt
 import com.vjashwin.tripsync.BuildConfig
 import com.vjashwin.tripsync.R
 import com.vjashwin.tripsync.data.model.MemberLocation
+import com.vjashwin.tripsync.data.model.Place
+import com.vjashwin.tripsync.ui.DestinationUiState
+import com.vjashwin.tripsync.util.distanceMetres
 import com.vjashwin.tripsync.map.DownloadState
 import com.vjashwin.tripsync.map.MapPin
 import com.vjashwin.tripsync.map.OfflineAreas
@@ -66,6 +69,11 @@ fun MapScreen(
     content: MapContent,
     uid: String,
     online: Boolean,
+    destinationState: DestinationUiState,
+    onSearch: (String) -> Unit,
+    onClearSearch: () -> Unit,
+    onSetDestination: (Place) -> Unit,
+    onClearDestination: () -> Unit,
     sharingHere: Boolean,
     /** Name of another trip that is receiving the location, if any. */
     sharingElsewhere: String?,
@@ -93,6 +101,11 @@ fun MapScreen(
             content,
             uid,
             online,
+            destinationState,
+            onSearch,
+            onClearSearch,
+            onSetDestination,
+            onClearDestination,
             sharingHere,
             sharingElsewhere,
             onStartSharing,
@@ -120,6 +133,11 @@ private fun LiveMap(
     content: MapContent.Ready,
     uid: String,
     online: Boolean,
+    destinationState: DestinationUiState,
+    onSearch: (String) -> Unit,
+    onClearSearch: () -> Unit,
+    onSetDestination: (Place) -> Unit,
+    onClearDestination: () -> Unit,
     sharingHere: Boolean,
     sharingElsewhere: String?,
     onStartSharing: () -> Boolean,
@@ -135,6 +153,10 @@ private fun LiveMap(
     var sendingSms by rememberSaveable { mutableStateOf(false) }
     var saving by rememberSaveable { mutableStateOf(false) }
     var fitRequest by remember { mutableIntStateOf(0) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var dropped by rememberSaveable { mutableStateOf<Pair<Double, Double>?>(null) }
+    val destination = content.room.destination
+    val isOwner = content.room.ownerUid == uid
     // Keeps "last seen" moving while nothing new arrives.
     val now by produceState(System.currentTimeMillis(), content) {
         while (true) {
@@ -143,7 +165,7 @@ private fun LiveMap(
         }
     }
 
-    val pins = content.room.members.mapNotNull { member ->
+    val memberPins = content.room.members.mapNotNull { member ->
         val position = content.locations[member.uid] ?: return@mapNotNull null
         MapPin(
             id = member.uid,
@@ -154,6 +176,16 @@ private fun LiveMap(
             detail = lastSeen(context, position, now),
             stale = now - position.ts > TrackingThresholds.STALE_MS,
         )
+    }
+    val pins = memberPins + listOfNotNull(
+        destination?.let {
+            MapPin("destination", it.lat, it.lng, it.name, "#B3261E", "", false, flag = true)
+        },
+    )
+    fun metresToGo(memberUid: String): Double? {
+        val to = destination ?: return null
+        val from = content.locations[memberUid] ?: return null
+        return distanceMetres(from.lat, from.lng, to.lat, to.lng)
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -186,6 +218,7 @@ private fun LiveMap(
                 satellite = satellite,
                 google = google,
                 state = mapState,
+                onLongPress = { lat, lng -> if (isOwner) dropped = lat to lng },
                 modifier = Modifier.fillMaxSize(),
             )
             if (BuildConfig.HAS_GOOGLE_MAPS) {
@@ -218,6 +251,17 @@ private fun LiveMap(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
+            DestinationCard(
+                destination = destination,
+                isOwner = isOwner,
+                mine = content.locations[uid],
+                state = destinationState,
+                onSearch = {
+                    onClearSearch()
+                    searching = true
+                },
+                onRemove = onClearDestination,
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.share_location), Modifier.weight(1f))
                 Switch(
@@ -242,10 +286,13 @@ private fun LiveMap(
             }
             Column(
                 Modifier
-                    .heightIn(max = 144.dp)
+                    .heightIn(max = 120.dp)
                     .verticalScroll(rememberScrollState()),
             ) {
-                content.room.members.forEach { member ->
+                // Closest to the destination first; unknown positions last.
+                content.room.members
+                    .sortedBy { metresToGo(it.uid) ?: Double.MAX_VALUE }
+                    .forEach { member ->
                     val position = content.locations[member.uid]
                     Row(
                         modifier = Modifier.heightIn(min = 40.dp),
@@ -257,14 +304,26 @@ private fun LiveMap(
                                 .background(Color(member.color.toColorInt()), CircleShape),
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = if (member.uid == uid) {
-                                stringResource(R.string.map_member_you, member.name)
-                            } else {
-                                member.name
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (member.uid == uid) {
+                                    stringResource(R.string.map_member_you, member.name)
+                                } else {
+                                    member.name
+                                },
+                            )
+                            metresToGo(member.uid)?.let { metres ->
+                                Text(
+                                    text = if (metres <= TrackingThresholds.ARRIVED_METRES) {
+                                        stringResource(R.string.arrived)
+                                    } else {
+                                        stringResource(R.string.to_go, formatDistance(metres))
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
                         Text(
                             text = when {
                                 position != null -> lastSeen(context, position, now)
@@ -319,6 +378,26 @@ private fun LiveMap(
                 startFailed = !onStartSharing()
             },
             onCancel = { askingPermission = false },
+        )
+    }
+    if (searching) {
+        PlaceSearchDialog(
+            state = destinationState,
+            onSearch = onSearch,
+            onPick = {
+                searching = false
+                onSetDestination(it)
+            },
+            onClose = { searching = false },
+        )
+    }
+    dropped?.let { (lat, lng) ->
+        DroppedPinDialog(
+            onSave = {
+                dropped = null
+                onSetDestination(Place(it, lat, lng))
+            },
+            onClose = { dropped = null },
         )
     }
     if (sendingSms) SmsLocationDialog(onClose = { sendingSms = false })

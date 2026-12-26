@@ -24,7 +24,8 @@ no server, and no Play Store fee. The APK is shared directly.
 | Phase 2 — rooms | Complete: tested and approved |
 | Phase 2A — easier rooms | Complete: tested and approved |
 | Phase 3 — live map | Complete: tested and approved |
-| Phases 3A to 3C — sharing status, weak signal, satellite | Complete: tested and approved |
+| Phases 3A to 3D — sharing status, weak signal, maps | Complete: tested and approved |
+| Phase 4 — destination | Code written; awaiting local test |
 | Android SDK | Installed; path set in the git-ignored `local.properties` |
 | Firebase project / `google-services.json` | Per machine, user-owned (not committed) |
 | Build verification | `assembleDebug` passes |
@@ -234,7 +235,7 @@ The `com.google.gms.google-services` plugin is applied automatically **only when
 `app/google-services.json` exists. Without it the app builds, but the login screen only reports
 that Firebase is not set up.
 
-#### Database rules (Phase 3)
+#### Database rules (Phase 4)
 
 Replace the whole rules editor content with this and publish it.
 
@@ -275,6 +276,16 @@ Replace the whole rules editor content with this and publish it.
         "ownerUid": { ".validate": "newData.val() === auth.uid" },
         "status": { ".validate": "newData.val() === 'active'" },
         "createdAt": { ".validate": "newData.isNumber()" },
+        "destination": {
+          ".write": "auth != null && root.child('rooms').child($code).child('ownerUid').val() === auth.uid",
+          ".validate": "newData.hasChildren(['lat', 'lng', 'name', 'setBy', 'setAt'])",
+          "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+          "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+          "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120" },
+          "setBy": { ".validate": "newData.val() === auth.uid" },
+          "setAt": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        },
         "members": {
           "$uid": {
             ".read": "auth != null && auth.uid === $uid",
@@ -353,6 +364,10 @@ your UID (Firebase console, Authentication -> Users). `mallory` is a made-up out
 | 10 | set | `/locations/CODE/mallory` | `mallory` | `{"lat":1}` | Denied |
 | 11 | read | `/userRooms/OWNER` | `OWNER` | | Allowed |
 | 12 | read | `/userRooms/OWNER` | `mallory` | | Denied |
+| 13 | set | `/rooms/CODE/destination` | `OWNER` | `DEST` | Allowed |
+| 14 | set | `/rooms/CODE/destination` | `mallory` | `DEST` | Denied |
+
+`DEST` is `{"lat":13,"lng":80,"name":"x","setBy":"OWNER","setAt":1}` with your UID for `OWNER`.
 
 #### Optional Google map
 
